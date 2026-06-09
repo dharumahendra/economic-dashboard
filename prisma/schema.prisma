@@ -1,0 +1,73 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model InflationData {
+  id        String   @id @default(uuid())
+  date      DateTime
+  value     Float
+  category  String   
+  source    String   @default("BPS")
+  createdAt DateTime @default(now())
+  
+  @@index([date])
+  @@unique([date, category], name: "date_category")
+}
+
+model ExchangeRate {
+  id        String   @id @default(uuid())
+  date      DateTime
+  currency  String   
+  rate      Float 
+  buyRate   Float
+  sellRate  Float
+  source    String?
+  createdAt DateTime @default(now())
+  
+  @@index([date, currency])
+  @@unique([date, currency], name: "date_currency")
+}
+
+model GDPData {
+  id        String   @id @default(uuid())
+  date      DateTime // quarterly
+  value     Float    // in trillion IDR
+  growth    Float?   // percentage
+  source    String   @default("BPS")
+  createdAt DateTime @default(now())
+  
+  @@index([date])
+  @@unique([date])
+}
+
+model UnemploymentData {
+  id          String    @id @default(uuid())
+  category    String
+  percentage  Float
+  year        Int
+  source      String
+  createdAt   DateTime  @default(now( ))
+
+  @@unique([year, category], name: "year_category")
+  @@index([year])
+  @@index([category])
+}
+
+model CommodityPrice {
+  id        String   @id @default(uuid())
+  date      DateTime
+  commodity String   // rice, oil, gold, etc
+  price     Float
+  unit      String   // IDR/kg, IDR/liter
+  source    String
+  createdAt DateTime @default(now())
+  
+  @@index([date, commodity])
+  @@unique([date, commodity], name: "date_commodity")
+}
