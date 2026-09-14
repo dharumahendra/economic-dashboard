@@ -1,53 +1,37 @@
-import Link from "next/link";
-import { NewsItem } from "@/services/news/news-service";
+import type { NewsItem } from "@/services/news/news-service";
+import { formatDate } from "@/lib/format";
 
-interface NewsListProps {
-  news: NewsItem[];
-  title: string;
-  icon?: React.ReactNode;
-}
-
-function formatData(isoDate: string) {
-  return new Date(isoDate).toLocaleTimeString("id-ID", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
-export function NewsList({ news, title }: NewsListProps) {
-  if (news.length === 0) return null;
-
+export function NewsList({ news }: { news: NewsItem[] }) {
   return (
-    <div className="bg-white rounded-xl border-gray-100 shadow-sm p-5 h-full">
-      <div className="flex items-center justify-between mb-4">
-        <h3 className="font-bold text-gray-800 flex items-center gap-2">
-          {title}
-        </h3>
-        <span className="text-xs text-gray-400">Google News</span>
-      </div>
-
-      <div>
-        {news.map((item, idx) => (
-          <Link
-            key={idx}
-            href={item.link}
-            target="_blank"
-            className="group block border-b border-gray-50 last:border-0 pb-3 last:pb-0"
-          >
-            <h4 className="text-sm font-medium text-gray-700 group-hover:text-blue-600 line-clamp-2 leading-snug transition-colors">
-              {item.title}
-            </h4>
-            <div className="mt-1.5 items-center flex justify-between text-xs text-gray-400">
-              <span className="bg-gray-100 text-gray-500 py-1.5 px-0.5 rounded">
-                Berita Terkini
-              </span>
-              <span>{formatData(item.isoDate)}</span>
-            </div>
-          </Link>
-        ))}
-      </div>
-    </div>
+    <details className="border-t border-rule pt-4">
+      <summary className="cursor-pointer text-sm font-medium text-ink-soft hover:text-ink">
+        Berita terkait minggu ini ({news.length})
+      </summary>
+      {news.length === 0 ? (
+        <p className="mt-3 text-sm text-ink-soft">
+          Belum ada berita tentang topik ini dalam 7 hari terakhir.
+        </p>
+      ) : (
+        <ul className="mt-2 max-w-3xl divide-y divide-rule">
+          {news.map((item) => (
+            <li key={item.link} className="py-3">
+              <a
+                href={item.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-ink underline-offset-4 hover:underline"
+              >
+                {item.title}
+                <span className="sr-only"> (membuka tab baru)</span>
+              </a>
+              <p className="mt-1 text-sm text-ink-soft">
+                {item.source}
+                {item.isoDate && `, ${formatDate(item.isoDate, "d MMM, HH.mm")} WIB`}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </details>
   );
 }

@@ -1,120 +1,76 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useMemo, useState } from "react";
 import { UnemploymentChart } from "./UnemploymentChart";
-import { AnimatePresence, motion } from "framer-motion";
+import { SegmentedControl } from "@/components/SegmentedControl";
+import { DataTable } from "@/components/charts/ChartParts";
+import {
+  EDUCATION_LEVELS,
+  type EducationKey,
+  type UnemploymentRow,
+} from "@/lib/education";
+import { SHORT_YEAR_RANGES, monthsFor, withinRange } from "@/lib/range";
+import { formatPercent } from "@/lib/format";
 
-interface DashboardProps {
-  data: Array<{
-    year: number;
-    value: number; // percentage
-    category: string;
-    source: string;
-  }>;
-}
+type Range = (typeof SHORT_YEAR_RANGES)[number]["value"];
 
-type TimeRange = "3y" | "5y" | "10y" | "All";
-type CategoryChoice =
-  | "Tidak/Belum Pernah Sekolah/Belum Tamat & Tamat SD"
-  | "SMP"
-  | "SMK"
-  | "SMA"
-  | "Diploma"
-  | "Universitas"
-  | "Rata-rata";
-
-const CATEGORY_MAP: Record<string, string> = {
-  "Tidak Sekolah": "Tidak/Belum Pernah Sekolah/Belum Tamat & Tamat SD",
-  SMK: "SMA Kejuruan",
-  SMP: "SMP",
-  SMA: "SMA umum",
-  Diploma: "Diploma I/II/III",
-  Universitas: "Universitas",
+type UnemploymentDashboardProps = {
+  data: Array<{ year: number; category: string; value: number }>;
 };
 
-export function UnemploymentDashboard({ data }: DashboardProps) {
-  const [range, setRange] = useState<TimeRange>("5y");
-  const [activeCategoryLabel, setActiveCategoryLabel] = useState<string>("SMP");
+export function UnemploymentDashboard({ data }: UnemploymentDashboardProps) {
+  const [level, setLevel] = useState<EducationKey>("smk");
+  const [range, setRange] = useState<Range>("all");
 
-  const processedData = useMemo(() => {
-    let cutOfYear = 0;
-    const currentYear = new Date().getFullYear();
-
-    if (range !== "All") {
-      const yearsToSubtract = parseInt(range.replace("y", ""));
-      cutOfYear = currentYear - yearsToSubtract;
+  const rows = useMemo(() => {
+    const byYear = new Map<number, UnemploymentRow>();
+    for (const item of data) {
+      const educationLevel = EDUCATION_LEVELS.find(
+        (candidate) => candidate.category === item.category,
+      );
+      if (!educationLevel) continue;
+      const row = byYear.get(item.year) ?? { year: item.year };
+      row[educationLevel.key] = item.value;
+      byYear.set(item.year, row);
     }
-
-    const dbCategoryName =
-      CATEGORY_MAP[activeCategoryLabel] || activeCategoryLabel;
-
-    const filtered = data.filter((item) => {
-      const isCategoryMatch = item.category === dbCategoryName;
-      const isYearMatch = item.year >= cutOfYear;
-      return isCategoryMatch && isYearMatch;
-    });
-
-    return filtered.sort((a, b) => a.year - b.year);
-
-    //   const yearsToSubtract = parseInt(range.replace("y", "")) + 1;
-    //   cutOfYear = currentYear - yearsToSubtract;
-
-    //   return data.filter((item) => {
-    //     const itemYear = new Date(item.year).getFullYear();
-    //     return itemYear > cutOfYear;
-    // });
-  }, [range, data, activeCategoryLabel]);
+    const sorted = [...byYear.values()].sort((a, b) => a.year - b.year);
+    return withinRange(
+      sorted,
+      (row) => Date.UTC(row.year, 0, 1),
+      monthsFor(SHORT_YEAR_RANGES, range),
+    );
+  }, [data, range]);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div className="flex flex-wrap gap-1 bg-gray-100 p-1 rounded-lg">
-          {Object.keys(CATEGORY_MAP).map((label) => (
-            <button
-              key={label}
-              onClick={() => setActiveCategoryLabel(label)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-200 ${
-                activeCategoryLabel === label
-                  ? "bg-white text-blue-600 shadow-sm ring-1 ring-black/5"
-                  : "text-gray-500 hover:text-gray-900 hover:bg-gray-200"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        <div className="bg-gray-100 p-1 rounded-lg">
-          {(["3y", "5y", "10y", "All"] as const).map((r) => (
-            <button
-              key={r}
-              onClick={() => setRange(r)}
-              className={`px-3 gap-10 py-1 text-xs font-medium rounded-md transition-all duration-200 ${
-                range === r
-                  ? "bg-white text-violet-600 shadow-sm ring-1 ring-black/5"
-                  : "text-gray-500 hover:text-gray-900 hover:bg-gray-200"
-              }`}
-            >
-              {r === "All" ? "Max" : r.toUpperCase()}
-            </button>
-          ))}
-        </div>
+    <>
+      <div className="flex flex-wrap gap-x-10 gap-y-4">
+        <SegmentedControl
+          label="Pendidikan terakhir"
+          showLabel
+          options={EDUCATION_LEVELS}
+          value={level}
+          onChange={setLevel}
+        />
+        <SegmentedControl
+          label="Rentang waktu"
+          showLabel
+          options={SHORT_YEAR_RANGES}
+          value={range}
+          onChange={setRange}
+        />
       </div>
-
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={` ${activeCategoryLabel}`}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -10 }}
-          transition={{ duration: 0.3 }}
-        >
-          <UnemploymentChart
-            data={processedData}
-            title={`Tingkat Pengangguran: ${activeCategoryLabel}`}
-          />
-        </motion.div>
-      </AnimatePresence>
-    </div>
+      <UnemploymentChart rows={rows} selected={level} />
+      <DataTable
+        caption="Tingkat pengangguran terbuka menurut pendidikan terakhir"
+        columns={["Tahun", ...EDUCATION_LEVELS.map((item) => item.label)]}
+        rows={rows.toReversed().map((row) => [
+          String(row.year),
+          ...EDUCATION_LEVELS.map((item) => {
+            const value = row[item.key];
+            return value === undefined ? "Tidak ada data" : formatPercent(value);
+          }),
+        ])}
+      />
+    </>
   );
 }

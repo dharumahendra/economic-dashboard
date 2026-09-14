@@ -1,170 +1,113 @@
 import { prisma } from "@/lib/prisma";
+import { getLatestNews } from "@/services/news/news-service";
 import { InflationDashboard } from "@/components/inflation/InflationDashboard";
 import { GDPDashboard } from "@/components/gdp/GDPDashboard";
 import { ExchangeDashboard } from "@/components/exchange/ExchangeDashboard";
-import { getLatestNews } from "@/services/news/news-service";
-import { NewsList } from "@/components/news/NewsList";
+import { IndicatorSection } from "@/components/IndicatorSection";
+import { PageHeader } from "@/components/PageHeader";
+import { sectors } from "@/lib/sectors";
+import { formatDate, formatPercent, formatRupiah } from "@/lib/format";
+import { unique } from "@/lib/utils";
 
 export async function EconomicPage() {
-  const rawInflation = await prisma.inflationData.findMany({
-    orderBy: { date: "asc" },
-  });
-  const rawGDP = await prisma.gDPData.findMany({
-    orderBy: { date: "asc" },
-  });
-  const rawRates = await prisma.exchangeRate.findMany({
-    orderBy: { date: "asc" },
-  });
+  const [rawInflation, rawGDP, rawRates, newsInflation, newsGDP, newsExchange] =
+    await Promise.all([
+      prisma.inflationData.findMany({ orderBy: { date: "asc" } }),
+      prisma.gDPData.findMany({ orderBy: { date: "asc" } }),
+      prisma.exchangeRate.findMany({
+        where: { currency: "USD" },
+        orderBy: { date: "asc" },
+      }),
+      getLatestNews("inflation"),
+      getLatestNews("gdp"),
+      getLatestNews("exchange"),
+    ]);
 
-  // Mapping data
-  const inflationData = rawInflation.map((item) => ({
-    ...item,
-    date: item.date.toISOString(),
+  // Send the client only the fields the charts read.
+  const inflationData = rawInflation.map(({ date, value }) => ({
+    date: date.toISOString(),
+    value,
   }));
-  const gdpData = rawGDP.map((item) => ({
-    ...item,
-    date: item.date.toISOString(),
+  const gdpData = rawGDP.map(({ date, value, growth }) => ({
+    date: date.toISOString(),
+    value,
+    growth,
   }));
-  const rateData = rawRates.map((item) => ({
-    ...item,
-    date: item.date.toISOString(),
-    buyRate: item.buyRate,
-    sellRate: item.sellRate,
-    rate: item.rate,
+  const rateData = rawRates.map(({ date, rate, buyRate, sellRate }) => ({
+    date: date.toISOString(),
+    rate,
+    buyRate,
+    sellRate,
   }));
 
-  const [newsInflation, newsGDP, newsExchange] = await Promise.all([
-    getLatestNews("inflation"),
-    getLatestNews("gdp"),
-    getLatestNews("exchange"),
-  ]);
+  const latestInflation = rawInflation.at(-1);
+  const latestGrowth = rawGDP.findLast((item) => item.growth !== null);
+  const latestRate = rawRates.at(-1);
 
   return (
-    <section className="bg-black min-h-screen text-white pt-24 pb-20 px-4 md:px-8 selection:bg-white/30">
-      <div className="max-w-6xl mx-auto space-y-20">
-        
-        {/* Header */}
-        <div className="border-b border-white/10 pb-8">
-          <h1 className="text-4xl md:text-5xl lato-black tracking-tight mb-3">
-            Indikator Ekonomi
-          </h1>
-          <p className="text-gray-400 text-lg lato-regular">
-            Pantau pergerakan inflasi, pertumbuhan PDB, dan nilai tukar Rupiah.
-          </p>
-        </div>
+    <div className="mx-auto max-w-6xl px-4 pb-24 pt-12 sm:px-6">
+      <PageHeader
+        title={sectors.ekonomi.name}
+        description={`${sectors.ekonomi.description} Pilih rentang waktu di atas setiap grafik untuk melihat tren jangka pendek atau panjang.`}
+        color={sectors.ekonomi.color}
+        links={[
+          { href: "#inflasi", label: "Inflasi" },
+          { href: "#pdb", label: "Produk domestik bruto" },
+          { href: "#kurs", label: "Kurs rupiah" },
+        ]}
+      />
 
-        {/* ================= SECTION 1: INFLASI ================= */}
-        <section>
-          <div className="mb-6">
-            <h2 className="text-2xl lato-bold tracking-tight text-gray-200">
-              Tingkat Inflasi (CPI YoY)
-            </h2>
-            <p className="text-sm text-gray-500 mt-1 font-mono uppercase tracking-widest">
-              / Perubahan Harga Konsumen
-            </p>
-          </div>
-          
-          {/* Box Chart */}
-          <div className="bg-zinc-900/30 p-6 md:p-8 rounded-2xl border border-white/10 mb-4">
-            <InflationDashboard data={inflationData} />
-          </div>
+      <div className="mt-12 space-y-16">
+        <IndicatorSection
+          id="inflasi"
+          title="Inflasi tahunan"
+          description="Kenaikan rata-rata harga barang dan jasa yang dibeli rumah tangga, dibanding tahun sebelumnya."
+          sources={unique(rawInflation.map((item) => item.source))}
+          stat={
+            latestInflation && {
+              value: formatPercent(latestInflation.value),
+              caption: `Inflasi ${formatDate(latestInflation.date, "yyyy")}`,
+            }
+          }
+          news={newsInflation}
+        >
+          <InflationDashboard data={inflationData} />
+        </IndicatorSection>
 
-          {/* Tombol Berita (Tanpa Javascript) */}
-          <details className="group">
-            <summary className="flex items-center gap-2 cursor-pointer list-none w-fit text-sm font-medium text-gray-500 hover:text-white transition-colors">
-              <span className="group-open:hidden border border-white/10 rounded-full p-1 bg-white/5">
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                </svg>
-              </span>
-              <span className="hidden group-open:block border border-white/10 rounded-full p-1 bg-white/5">
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
-                </svg>
-              </span>
-              <span className="lato-regular">Lihat berita terkait terbaru</span>
-            </summary>
-            
-            {/* Box Berita yang akan muncul saat di-klik */}
-            <div className="mt-4 bg-zinc-900/10 p-6 rounded-2xl border border-white/5 border-dashed">
-              <NewsList news={newsInflation} title="Berita Inflasi Terkini" />
-            </div>
-          </details>
-        </section>
+        <IndicatorSection
+          id="pdb"
+          title="Produk domestik bruto"
+          description="Nilai semua barang dan jasa yang dihasilkan Indonesia dalam setahun, beserta pertumbuhan riilnya setelah memperhitungkan inflasi."
+          sources={unique(rawGDP.map((item) => item.source))}
+          stat={
+            latestGrowth && latestGrowth.growth !== null
+              ? {
+                  value: formatPercent(latestGrowth.growth),
+                  caption: `Pertumbuhan ekonomi ${formatDate(latestGrowth.date, "yyyy")}`,
+                }
+              : undefined
+          }
+          news={newsGDP}
+        >
+          <GDPDashboard data={gdpData} />
+        </IndicatorSection>
 
-        {/* ================= SECTION 2: GDP ================= */}
-        <section>
-          <div className="mb-6">
-            <h2 className="text-2xl lato-bold tracking-tight text-gray-200">
-              Produk Domestik Bruto (PDB)
-            </h2>
-            <p className="text-sm text-gray-500 mt-1 font-mono uppercase tracking-widest">
-              / Pertumbuhan Ekonomi Nasional
-            </p>
-          </div>
-          
-          <div className="bg-zinc-900/30 p-6 md:p-8 rounded-2xl border border-white/10 mb-4">
-            <GDPDashboard data={gdpData} />
-          </div>
-
-          <details className="group">
-            <summary className="flex items-center gap-2 cursor-pointer list-none w-fit text-sm font-medium text-gray-500 hover:text-white transition-colors">
-              <span className="group-open:hidden border border-white/10 rounded-full p-1 bg-white/5">
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                </svg>
-              </span>
-              <span className="hidden group-open:block border border-white/10 rounded-full p-1 bg-white/5">
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
-                </svg>
-              </span>
-              <span className="lato-regular">Lihat berita terkait terbaru</span>
-            </summary>
-            
-            <div className="mt-4 bg-zinc-900/10 p-6 rounded-2xl border border-white/5 border-dashed">
-              <NewsList news={newsGDP} title="Berita Ekonomi Makro" />
-            </div>
-          </details>
-        </section>
-
-        {/* ================= SECTION 3: VALAS ================= */}
-        <section>
-          <div className="mb-6">
-            <h2 className="text-2xl lato-bold tracking-tight text-gray-200">
-              Nilai Tukar Rupiah (USD to IDR)
-            </h2>
-            <p className="text-sm text-gray-500 mt-1 font-mono uppercase tracking-widest">
-              / JISDOR & Spot Bank Indonesia
-            </p>
-          </div>
-          
-          <div className="bg-zinc-900/30 p-6 md:p-8 rounded-2xl border border-white/10 mb-4">
-            <ExchangeDashboard data={rateData} />
-          </div>
-
-          <details className="group">
-            <summary className="flex items-center gap-2 cursor-pointer list-none w-fit text-sm font-medium text-gray-500 hover:text-white transition-colors">
-              <span className="group-open:hidden border border-white/10 rounded-full p-1 bg-white/5">
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                </svg>
-              </span>
-              <span className="hidden group-open:block border border-white/10 rounded-full p-1 bg-white/5">
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
-                </svg>
-              </span>
-              <span className="lato-regular">Lihat berita terkait terbaru</span>
-            </summary>
-            
-            <div className="mt-4 bg-zinc-900/10 p-6 rounded-2xl border border-white/5 border-dashed">
-              <NewsList news={newsExchange} title="Berita Nilai Tukar Terkini" />
-            </div>
-          </details>
-        </section>
-
+        <IndicatorSection
+          id="kurs"
+          title="Kurs rupiah terhadap dolar AS"
+          description="Harga satu dolar AS dalam rupiah. Kurs beli dan jual adalah perkiraan dengan selisih 1,5% dari kurs tengah, bukan kurs resmi bank."
+          sources={unique(rawRates.map((item) => item.source))}
+          stat={
+            latestRate && {
+              value: formatRupiah(latestRate.rate),
+              caption: `Kurs tengah, ${formatDate(latestRate.date)}`,
+            }
+          }
+          news={newsExchange}
+        >
+          <ExchangeDashboard data={rateData} />
+        </IndicatorSection>
       </div>
-    </section>
+    </div>
   );
 }

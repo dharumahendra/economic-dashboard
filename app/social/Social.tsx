@@ -1,40 +1,55 @@
-import { UnemploymentDashboard } from "@/components/unemployment/UnemployementDashboard";
-import { getLatestNews } from "@/services/news/news-service";
-import { NewsList } from "@/components/news/NewsList";
 import { prisma } from "@/lib/prisma";
+import { getLatestNews } from "@/services/news/news-service";
+import { UnemploymentDashboard } from "@/components/unemployment/UnemployementDashboard";
+import { IndicatorSection } from "@/components/IndicatorSection";
+import { PageHeader } from "@/components/PageHeader";
+import { sectors } from "@/lib/sectors";
+import { educationLabel } from "@/lib/education";
+import { formatPercent } from "@/lib/format";
+import { unique } from "@/lib/utils";
 
 export async function SocialPage() {
-  const rawUnemployment = await prisma.unemploymentData.findMany({
-    orderBy: { year: "asc" },
-  });
+  const [rawUnemployment, newsUnemployment] = await Promise.all([
+    prisma.unemploymentData.findMany({ orderBy: { year: "asc" } }),
+    getLatestNews("unemployment"),
+  ]);
 
-  const unemploymentData = rawUnemployment.map((item) => ({
-    year: item.year,
-    value: item.percentage,
-    category: item.category,
-    source: item.source,
+  const unemploymentData = rawUnemployment.map(({ year, category, percentage }) => ({
+    year,
+    category,
+    value: percentage,
   }));
 
-  const [newsUnemployment] = await Promise.all([getLatestNews("unemployment")]);
+  const latestYear = rawUnemployment.at(-1)?.year;
+  const highest = rawUnemployment
+    .filter((item) => item.year === latestYear)
+    .sort((a, b) => b.percentage - a.percentage)[0];
 
   return (
-    <>
-      <div className="p-8 bg-gray-50 min-h-screen">
-        <div className="max-w-5xl mx-auto space-y-12">
-          <section className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm">
-            <div className="mb-6">
-              <h2 className="text-xl font-bold text-gray-800">
-                Tingkat Pengangguran Terbuka
-              </h2>
-              <p className="text-sm text-gray-400">
-                Berdasarkan Tingkat Pendidikan Terakhir (BPS)
-              </p>
-            </div>
-            {/* Masukkan variabel unemploymentData yang sudah dimapping */}
-            <UnemploymentDashboard data={unemploymentData} />
-          </section>
-        </div>
+    <div className="mx-auto max-w-6xl px-4 pb-24 pt-12 sm:px-6">
+      <PageHeader
+        title={sectors.sosial.name}
+        description={`${sectors.sosial.description} Pilih jenjang pendidikan untuk membandingkannya dengan jenjang lain.`}
+        color={sectors.sosial.color}
+      />
+
+      <div className="mt-12">
+        <IndicatorSection
+          id="pengangguran"
+          title="Tingkat pengangguran terbuka"
+          description="Persentase angkatan kerja yang belum mendapat pekerjaan, dikelompokkan menurut pendidikan terakhir."
+          sources={unique(rawUnemployment.map((item) => item.source))}
+          stat={
+            highest && {
+              value: formatPercent(highest.percentage),
+              caption: `Lulusan ${educationLabel(highest.category)}, tertinggi pada ${highest.year}`,
+            }
+          }
+          news={newsUnemployment}
+        >
+          <UnemploymentDashboard data={unemploymentData} />
+        </IndicatorSection>
       </div>
-    </>
+    </div>
   );
 }

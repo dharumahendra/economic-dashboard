@@ -1,54 +1,43 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import { GDPChart } from "./GDPChart";
+import { useMemo, useState } from "react";
+import { GDPChart, type GDPPoint } from "./GDPChart";
+import { SegmentedControl } from "@/components/SegmentedControl";
+import { DataTable } from "@/components/charts/ChartParts";
+import { YEAR_RANGES, monthsFor, withinRange } from "@/lib/range";
+import { formatDate, formatPercent, formatUsdLong } from "@/lib/format";
 
-interface GDPDashboardProps {
-  data: Array<{
-    date: string;
-    value: number;
-    growth: number | null;
-  }>;
-}
+type Range = (typeof YEAR_RANGES)[number]["value"];
 
-type TimeRange = "5y" | "10y" | "15y" | "20y" | "25y" | "all";
+export function GDPDashboard({ data }: { data: GDPPoint[] }) {
+  const [range, setRange] = useState<Range>("10y");
 
-export function GDPDashboard({ data }: GDPDashboardProps) {
-  const [range, setRange] = useState<TimeRange>("10y");
-
-  const filteredData = useMemo(() => {
-    if (range === "all") return data;
-
-    const currentYear = new Date().getFullYear();
-    const yearsToSubtract = parseInt(range.replace("y", ""));
-    const cutoffYear = currentYear - yearsToSubtract;
-
-    return data.filter((item) => {
-      const itemYear = new Date(item.date).getFullYear();
-      return itemYear >= cutoffYear;
-    });
-  }, [range, data]);
+  const visible = useMemo(
+    () =>
+      withinRange(data, (item) => Date.parse(item.date), monthsFor(YEAR_RANGES, range)),
+    [data, range],
+  );
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-end">
-        <div className="bg-gray-100 p-1 rounded-lg flex space-x-1">
-          {(["5y", "10y", "15y", "20y", "25y", "all"] as const).map((r) => (
-            <button
-              key={r}
-              onClick={() => setRange(r)}
-              className={`
-                px-3 py-1 text-xs font-medium rounded-md transition-all duration-200
-                ${range === r ? "bg-white shadow-sm text-sky-600" : "text-gray-500 hover:text-gray-900"}
-              `}
-            >
-              {r === "all" ? "Max" : r.toUpperCase()}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <GDPChart key={range} data={filteredData} />
-    </div>
+    <>
+      <SegmentedControl
+        label="Rentang waktu"
+        options={YEAR_RANGES}
+        value={range}
+        onChange={setRange}
+      />
+      <GDPChart data={visible} />
+      <DataTable
+        caption="Produk domestik bruto Indonesia"
+        columns={["Tahun", "Nilai PDB", "Pertumbuhan riil"]}
+        rows={visible
+          .toReversed()
+          .map((item) => [
+            formatDate(item.date, "yyyy"),
+            formatUsdLong(item.value),
+            item.growth === null ? "Tidak ada data" : formatPercent(item.growth),
+          ])}
+      />
+    </>
   );
 }

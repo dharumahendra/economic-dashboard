@@ -1,111 +1,120 @@
 "use client";
 
 import {
-  AreaChart,
-  Area,
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
   XAxis,
   YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
 } from "recharts";
+import { useReducedMotion } from "framer-motion";
+import { ChartPanel, LineKey, TooltipCard } from "@/components/charts/ChartParts";
+import {
+  EDUCATION_LEVELS,
+  type EducationKey,
+  type UnemploymentRow,
+} from "@/lib/education";
+import { axisTick, palette } from "@/lib/theme";
+import { sectors } from "@/lib/sectors";
+import { formatPercent, formatTick } from "@/lib/format";
 
-interface UnemploymentChartProps {
-  title?: string;
-  data: Array<{
-    year: number;
-    value: number;
-  }>;
-}
+const COLOR = sectors.sosial.color;
 
-const CustomTooltip = ({ active, payload, label }: any) => {
-  if (active && payload && payload.length) {
-    return (
-      <div className="bg-white border border-gray-100 rounded-xl p-3 shadow-xl ring-1 ring-black/5 min-w-37.5">
-        <p className="text-sm text-gray-500 mb-1">Tahun {label}</p>
-        <div className="flex items-center gap-2">
-          <div className="w-2 h-2 rounded-full bg-blue-500"></div>
-          <p className="text-lg text-gray-900 font-bold">
-            {typeof payload[0].value === "number"
-              ? payload[0].value.toFixed(2)
-              : payload[0].value}
-          </p>
-        </div>
-      </div>
-    );
-  }
-  return null;
+type UnemploymentChartProps = {
+  rows: UnemploymentRow[];
+  selected: EducationKey;
 };
 
-export function UnemploymentChart({ data, title }: UnemploymentChartProps) {
+// Focus + context: the selected level in the sector color, the rest in gray behind it.
+export function UnemploymentChart({ rows, selected }: UnemploymentChartProps) {
+  const reduceMotion = useReducedMotion();
+  const selectedLevel =
+    EDUCATION_LEVELS.find((level) => level.key === selected) ?? EDUCATION_LEVELS[0];
+  const otherLevels = EDUCATION_LEVELS.filter((level) => level.key !== selected);
+
   return (
-    <div className="w-full bg-white md:p-6 p-4 rounded-xl border border-gray-100 shadow-sm">
-      <div className="mb-6">
-        <h3 className="text-lg font-semibold text-gray-800">
-          {title || "Persentage Tingkat Pengangguran"}
-        </h3>
-        <p className="text-sm text-gray-500">Berdasarkan tingkat pendidikan</p>
-      </div>
+    <ChartPanel>
+      <ul className="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="Keterangan grafik">
+        <li className="flex items-center gap-2 font-medium text-ink">
+          <LineKey color={COLOR} />
+          Lulusan {selectedLevel.label}
+        </li>
+        <li className="flex items-center gap-2 text-ink-soft">
+          <LineKey color={palette.context} />
+          Jenjang pendidikan lain
+        </li>
+      </ul>
+      <ResponsiveContainer width="100%" height={320}>
+        <LineChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+          <CartesianGrid vertical={false} stroke={palette.grid} />
+          <XAxis
+            dataKey="year"
+            axisLine={{ stroke: palette.rule }}
+            tickLine={false}
+            tick={axisTick}
+            tickMargin={8}
+            minTickGap={16}
+          />
+          <YAxis
+            domain={[0, "auto"]}
+            axisLine={false}
+            tickLine={false}
+            tick={axisTick}
+            width={44}
+            tickFormatter={(value: number) => `${formatTick(value)}%`}
+          />
+          <Tooltip
+            cursor={{ stroke: palette.inkSoft, strokeWidth: 1 }}
+            content={({ active, payload, label }) => {
+              if (!active || !payload?.length) return null;
+              const row = payload[0].payload as UnemploymentRow;
+              const levels = EDUCATION_LEVELS.flatMap((level) => {
+                const value = row[level.key];
+                return value === undefined ? [] : [{ level, value }];
+              }).sort((a, b) => b.value - a.value);
 
-      <div className="h-87.5 w-full">
-        <ResponsiveContainer>
-          <AreaChart
-            data={data}
-            margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
-          >
-            <defs>
-              <linearGradient>
-                <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.3} />
-                <stop offset="95%" stopColor="#3B82F6" stopOpacity={0} />
-              </linearGradient>
-            </defs>
-
-            <CartesianGrid
-              strokeDasharray="3 3"
-              vertical={false}
-              stroke="#F3F4F6"
-            />
-
-            <XAxis
-              dataKey="year"
-              axisLine={false}
-              tickLine={false}
-              tick={{ fill: "#9CA3AF", fontSize: 12 }}
-              domain={["dataMin", "dataMax"]}
-              dy={10}
-            />
-
-            <YAxis
-              axisLine={false}
-              tickLine={false}
-              tick={{ fill: "#9CA3AF", fontSize: 12 }}
-              domain={[0, "auto"]}
-              tickFormatter={(value) => `${value}%`}
-              dx={-5}
-            />
-
-            <Tooltip
-              content={<CustomTooltip />}
-              cursor={{
-                stroke: "#3B82F6",
-                strokeWidth: 1,
-                strokeDasharray: "4 4",
-              }}
-            />
-
-            <Area
+              return (
+                <TooltipCard
+                  title={`Tahun ${label}`}
+                  rows={levels.map(({ level, value }) => ({
+                    key: level.key,
+                    label: level.label,
+                    value: formatPercent(value),
+                    color: level.key === selected ? COLOR : palette.context,
+                    emphasis: level.key === selected,
+                  }))}
+                />
+              );
+            }}
+          />
+          {otherLevels.map((level) => (
+            <Line
+              key={level.key}
               type="monotone"
-              dataKey="value"
-              stroke="#3B82F6"
-              strokeWidth={3}
-              fillOpacity={1}
-              fill="url(#colorUnemployment)"
-              activeDot={{ r: 6, strokeWidth: 0, fill: "#2563EB" }}
-              animationDuration={1500}
+              dataKey={level.key}
+              stroke={palette.context}
+              strokeWidth={1.5}
+              dot={false}
+              activeDot={false}
+              isAnimationActive={false}
             />
-          </AreaChart>
-        </ResponsiveContainer>
-      </div>
-    </div>
+          ))}
+          {/* Rendered last so it sits above the context lines. */}
+          <Line
+            key={selected}
+            type="monotone"
+            dataKey={selected}
+            stroke={COLOR}
+            strokeWidth={2}
+            dot={{ r: 4, fill: COLOR, stroke: palette.surface, strokeWidth: 2 }}
+            activeDot={{ r: 5, fill: COLOR, stroke: palette.surface, strokeWidth: 2 }}
+            isAnimationActive={!reduceMotion}
+            animationDuration={400}
+          />
+        </LineChart>
+      </ResponsiveContainer>
+    </ChartPanel>
   );
 }

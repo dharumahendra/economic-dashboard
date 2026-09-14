@@ -1,165 +1,105 @@
 "use client";
 
 import {
-  AreaChart,
-  Area,
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
   XAxis,
   YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
 } from "recharts";
-import { format } from "date-fns";
-import { id } from "date-fns/locale";
+import { useReducedMotion } from "framer-motion";
+import { ChartPanel, PlotTitle, TooltipCard } from "@/components/charts/ChartParts";
+import { axisTick, palette } from "@/lib/theme";
+import { sectors } from "@/lib/sectors";
+import { formatDate, formatNumber, formatRupiah } from "@/lib/format";
 
-interface ExchangeRateChartProps {
-  data: Array<{
-    date: Date | string;
-    buyRate: number;
-    sellRate: number;
-    rate: number;
-  }>;
-}
-
-const formatRupiah = (value: number) => {
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  }).format(value);
+export type RatePoint = {
+  date: string;
+  rate: number;
+  buyRate: number;
+  sellRate: number;
 };
 
-const CustomTooltip = ({ active, payload, label }: any) => {
-  if (active && payload && payload.length) {
-    return (
-      <div className=" border border-gray-100 p-4 rounded-xl shadow-xl ring-1 ring-black/5 min-w-50">
-        <p className="text-gray-500 text-sm mb-2">
-          {label ? format(new Date(label), "dd MMMM yyyy", { locale: id }) : ""}
-        </p>
-        <div className="space-y-2">
-          <div className="flex justify-between items-center pb-2 font-bold border-b ">
-            <span className="text-sm">Nilai tengah</span>
-            <span className="text-sm">
-              {formatRupiah(payload[0].payload.rate)}
-            </span>
-          </div>
-        </div>
+type PlotPoint = RatePoint & { time: number };
 
-        <div className="space-y-2">
-          <div className="flex justify-between items-center">
-            <span className="text-xs text-orange-500 font-medium">
-              Kurs Jual (Bank Jual)
-            </span>
-            <span className="text-sm font-bold text-gray-800">
-              {formatRupiah(payload[0].payload.buyRate)}
-            </span>
-          </div>
+const COLOR = sectors.ekonomi.color;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
-          <div className="flex justify-between items-center">
-            <span className="text-xs textemerald-600 font-medium">
-              Kurs Beli (Bank Beli)
-            </span>
-            <span className="text-sm font-bold text-gray-800">
-              {formatRupiah(payload[0].payload.sellRate)}
-            </span>
-          </div>
-        </div>
-      </div>
-    );
-  }
-  return null;
-};
-
-export function ExchangeChart({ data }: ExchangeRateChartProps) {
-  const formattedData = data.map((item) => ({
+export function ExchangeChart({ data }: { data: RatePoint[] }) {
+  const reduceMotion = useReducedMotion();
+  const points: PlotPoint[] = data.map((item) => ({
     ...item,
-    dateNum: new Date(item.date).getTime(),
-    value: item.rate,
+    time: Date.parse(item.date),
   }));
 
+  // Tick labels get coarser as the visible span grows, so short ranges don't repeat one year.
+  const spanDays =
+    points.length > 1 ? (points[points.length - 1].time - points[0].time) / DAY_MS : 0;
+  const tickPattern = spanDays <= 200 ? "d MMM" : spanDays <= 800 ? "MMM yyyy" : "yyyy";
+
+  // A line, not an area: the y-axis doesn't start at zero, so a filled area would overstate change.
   return (
-    <div className="w-full  md:p-6 p-4 rounded-xl border border-gray-900 shadow-sm">
-      <div className="mb-6 flex justify-between items-end">
-        <div>
-          <h3 className="text-lg font-semibold text-gray-300">
-            Kurs USD &rarr IDR (JISDOR/Spot)
-          </h3>
-          <p className="text-sm text-gray-400">
-            Pergerakan nilai tukar Rupiah terhadap Dolar US
-          </p>
-        </div>
-
-        <div className="text-right hidden sm:block">
-          <p className="text-xs text-gray-400">Harga jual terakhir</p>
-          <p className="text-xl font-bold text-orange-600">
-            {formattedData.length > 0
-              ? formatRupiah(formattedData[formattedData.length - 1].value)
-              : "-"}
-          </p>
-        </div>
-      </div>
-
-      <ResponsiveContainer width="100%" height={400}>
-        <AreaChart
-          data={formattedData}
-          margin={{ top: 10, right: 0, left: 10, bottom: 0 }}
-        >
-          <defs>
-            <linearGradient id="colorUsd" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#F97216" stopOpacity={0.2} />
-              <stop offset="95%" stopColor="'#F97216" stopOpacity={0} />
-            </linearGradient>
-          </defs>
-
-          <CartesianGrid
-            strokeDasharray="3 3"
-            vertical={false}
-            stroke="#9CA3AF"
-          />
-
+    <ChartPanel>
+      <PlotTitle>Rupiah per satu dolar AS, kurs tengah</PlotTitle>
+      <ResponsiveContainer width="100%" height={320}>
+        <LineChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+          <CartesianGrid vertical={false} stroke={palette.grid} />
           <XAxis
-            dataKey="dateNum"
+            dataKey="time"
             type="number"
             domain={["dataMin", "dataMax"]}
-            tickFormatter={(unixTime) => format(new Date(unixTime), "yyyy")}
-            axisLine={false}
+            tickFormatter={(time: number) => formatDate(time, tickPattern)}
+            axisLine={{ stroke: palette.rule }}
             tickLine={false}
-            tick={{ fill: "#9CA3AF", fontSize: 12 }}
-            dy={10}
-            interval="preserveStartEnd"
+            tick={axisTick}
+            tickMargin={8}
+            minTickGap={40}
           />
-
           <YAxis
             domain={["auto", "auto"]}
             axisLine={false}
             tickLine={false}
-            tick={{ fill: "#F973BB", fontSize: 12 }}
-            tickFormatter={(value) => `${(value / 1000).toFixed(1)}k`}
-            width={40}
+            tick={axisTick}
+            width={56}
+            tickFormatter={(value: number) => formatNumber(value)}
           />
-
           <Tooltip
-            content={<CustomTooltip />}
-            cursor={{
-              stroke: "#F97316",
-              strokeWidth: 1,
-              strokeDasharray: "4 4",
+            cursor={{ stroke: palette.inkSoft, strokeWidth: 1 }}
+            content={({ active, payload }) => {
+              if (!active || !payload?.length) return null;
+              const point = payload[0].payload as PlotPoint;
+              return (
+                <TooltipCard
+                  title={formatDate(point.time, "d MMMM yyyy")}
+                  rows={[
+                    {
+                      key: "rate",
+                      label: "Kurs tengah",
+                      value: formatRupiah(point.rate),
+                      color: COLOR,
+                      emphasis: true,
+                    },
+                    { key: "buy", label: "Kurs beli", value: formatRupiah(point.buyRate) },
+                    { key: "sell", label: "Kurs jual", value: formatRupiah(point.sellRate) },
+                  ]}
+                />
+              );
             }}
           />
-
-          <Area
+          <Line
             type="monotone"
-            dataKey="value"
-            stroke="#F973BB"
+            dataKey="rate"
+            stroke={COLOR}
             strokeWidth={2}
-            strokeOpacity={1}
-            fill="url(#colorUsd)"
-            isAnimationActive={true}
-            animationDuration={1500}
-            activeDot={{ r: 6, strokeWidth: 0, fill: "#F973BB" }}
+            dot={false}
+            activeDot={{ r: 4, fill: COLOR, stroke: palette.surface, strokeWidth: 2 }}
+            isAnimationActive={!reduceMotion}
+            animationDuration={400}
           />
-        </AreaChart>
+        </LineChart>
       </ResponsiveContainer>
-    </div>
+    </ChartPanel>
   );
 }
