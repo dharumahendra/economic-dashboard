@@ -14,6 +14,8 @@ import { formatPercent } from "@/lib/format";
 
 type Range = (typeof SHORT_YEAR_RANGES)[number]["value"];
 
+const EDUCATION_OPTIONS = EDUCATION_LEVELS.map(({ key, label }) => ({ value: key, label }));
+
 type UnemploymentDashboardProps = {
   data: Array<{ year: number; category: string; value: number }>;
 };
@@ -47,7 +49,7 @@ export function UnemploymentDashboard({ data }: UnemploymentDashboardProps) {
         <SegmentedControl
           label="Pendidikan terakhir"
           showLabel
-          options={EDUCATION_LEVELS}
+          options={EDUCATION_OPTIONS}
           value={level}
           onChange={setLevel}
         />

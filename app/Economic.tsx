@@ -61,7 +61,7 @@ export async function EconomicPage() {
                 </div>
               </div>
               <div className="lg:col-span-1">
-                <NewsList news={newsInflation} title="Berita inflasi terkini" />
+                <NewsList news={newsInflation} />
               </div>
             </div>
           </section>
@@ -78,7 +78,7 @@ export async function EconomicPage() {
                 </div>
               </div>
               <div className="lg:col-span-1">
-                <NewsList news={newsGDP} title="Ekonomi Makro" />
+                <NewsList news={newsGDP} />
               </div>
             </div>
           </section>

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getLatestNews } from "@/services/news/news-service";
+import { getExchangeRates } from "@/lib/exchange-rates";
 import { InflationDashboard } from "@/components/inflation/InflationDashboard";
 import { GDPDashboard } from "@/components/gdp/GDPDashboard";
 import { ExchangeDashboard } from "@/components/exchange/ExchangeDashboard";
@@ -10,14 +11,11 @@ import { formatDate, formatPercent, formatRupiah } from "@/lib/format";
 import { unique } from "@/lib/utils";
 
 export async function EconomicPage() {
-  const [rawInflation, rawGDP, rawRates, newsInflation, newsGDP, newsExchange] =
+  const [rawInflation, rawGDP, rates, newsInflation, newsGDP, newsExchange] =
     await Promise.all([
       prisma.inflationData.findMany({ orderBy: { date: "asc" } }),
       prisma.gDPData.findMany({ orderBy: { date: "asc" } }),
-      prisma.exchangeRate.findMany({
-        where: { currency: "USD" },
-        orderBy: { date: "asc" },
-      }),
+      getExchangeRates(),
       getLatestNews("inflation"),
       getLatestNews("gdp"),
       getLatestNews("exchange"),
@@ -33,16 +31,11 @@ export async function EconomicPage() {
     value,
     growth,
   }));
-  const rateData = rawRates.map(({ date, rate, buyRate, sellRate }) => ({
-    date: date.toISOString(),
-    rate,
-    buyRate,
-    sellRate,
-  }));
+  const rateData = rates.rates;
 
   const latestInflation = rawInflation.at(-1);
   const latestGrowth = rawGDP.findLast((item) => item.growth !== null);
-  const latestRate = rawRates.at(-1);
+  const latestRate = rateData.at(-1);
 
   return (
     <div className="mx-auto max-w-6xl px-4 pb-24 pt-12 sm:px-6">
@@ -96,7 +89,7 @@ export async function EconomicPage() {
           id="kurs"
           title="Kurs rupiah terhadap dolar AS"
           description="Harga satu dolar AS dalam rupiah. Kurs beli dan jual adalah perkiraan dengan selisih 1,5% dari kurs tengah, bukan kurs resmi bank."
-          sources={unique(rawRates.map((item) => item.source))}
+          sources={unique(rates.sources)}
           stat={
             latestRate && {
               value: formatRupiah(latestRate.rate),

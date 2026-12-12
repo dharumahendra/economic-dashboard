@@ -69,12 +69,13 @@ async function updateAllData() {
             currency: item.currency,
           },
         },
-        update: { buyRate: item.buy, sellRate: item.sell },
+        update: { buyRate: item.buy, sellRate: item.sell, rate: item.rateIDR },
         create: {
           date: item.date,
           currency: item.currency,
           buyRate: item.buy,
           sellRate: item.sell,
+          rate: item.rateIDR,
           source: "Exchangerate API",
         },
       });
