@@ -1,5 +1,4 @@
 import { formatInTimeZone } from "date-fns-tz";
-import { format } from "date-fns";
 
 const WIB_TIMEZONE = "Asia/Jakarta";
 
