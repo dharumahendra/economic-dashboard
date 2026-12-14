@@ -635,9 +635,9 @@ flowchart LR
 - [x] Hapus blok `cron` di `package.json` (B-01; penjadwalan pindah ke GitHub Actions di SP-1)
 - [x] Kurangi logging; error dicatat lewat `lib/errors.ts` tanpa URL (URL BPS & ExchangeRate-API memuat API key) (B-10)
 - [x] Route cron menolak request bila `ADMIN_SECRET`/`CRON_SECRET` kosong (sebelumnya header `Bearer undefined` lolos)
-- [ ] Role Neon `web_reader` dan `pipeline_writer` (NFR-06) — dikerjakan manual lewat SQL Editor Neon (role dari Console otomatis `neon_superuser`)
+- [x] Role Neon `web_reader` (SELECT saja) dan `pipeline_writer` (SELECT/INSERT/UPDATE/DELETE, tanpa DDL) dibuat lewat SQL Editor, karena role dari Console otomatis `neon_superuser`. Diverifikasi 14 Des 2026: build & halaman jalan dengan `web_reader`; secret CI `DATABASE_URL` terpasang (NFR-06)
 - [x] `web-ci.yml`: install, typecheck, lint; build hanya jika secret `DATABASE_URL` (role `web_reader`) tersedia
-- [ ] README proyek: tujuan, cara menjalankan, struktur (B-11)
+- [x] README proyek (Inggris): tujuan, roadmap, struktur, cara menjalankan, sumber data; `LICENSE` MIT; `web/.env.example` (B-11)
 - [ ] Opsional: pindah Neon ke region Singapura (B-09) **[REVIEW]**
 
 **DoD:** `pnpm lint`, `tsc`, `next build` lulus lokal & CI; situs berjalan seperti sebelumnya.
