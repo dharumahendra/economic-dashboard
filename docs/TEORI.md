@@ -298,6 +298,17 @@ z_i = 0.6745 · (x_i − median(x)) / MAD,     MAD = median(|x_i − median(x)|)
 dihitung pada perubahan log harga dalam jendela 30–90 hari. Ambang tetap 5 (setara 5σ untuk data
 normal, karena faktor 0.6745 membuat MAD konsisten dengan σ).
 
+**Bila MAD = 0.** Lebih dari separuh nilai dalam jendela sama dengan median (umum untuk harga yang
+jarang berubah), sehingga rumus di atas membagi dengan nol. Cadangannya simpangan absolut rata-rata
+terhadap median, dikali √(π/2) ≈ 1,2533:
+```
+σ̂ = √(π/2) · mean(|x_i − median(x)|)          (bila MAD = 0)
+```
+Faktor √(π/2) membuatnya konsisten dengan σ untuk data normal, karena E|X − μ| = σ·√(2/π). Ini
+modified z-score Iglewicz & Hoaglin dengan cadangan yang juga dipakai IBM SPSS. Bila ukuran cadangan
+pun nol (semua nilai sama), skor z = 0 untuk semua titik, dan pada uji lonjakan perubahan apa pun
+setelah jendela yang datar ditandai. Diuji di `pipeline/tests/test_robust.py`.
+
 ### DE-6 · Lineage & reproducibility
 - Baris Silver → `raw_ref` (file Bronze) → respons sumber asli (NFR-09).
 - Run training → commit git + `uv.lock` + revisi dataset HF + seed (NFR-11). Tanpa ini hasil
