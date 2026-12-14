@@ -184,8 +184,11 @@ Local projections:   y_{t+h} − y_{t−1} = α_h + β_h · shock_t + γ_hᵀ z_
        SELECT known_until,
               LEAD(known_from) OVER (PARTITION BY series_id, period_start ORDER BY known_from) AS nxt
        FROM observations
-     ) WHERE nxt IS NOT NULL AND nxt <> known_until;
+     ) WHERE nxt IS NOT NULL AND (known_until IS NULL OR nxt <> known_until);
      ```
+     Syarat `known_until IS NULL` wajib ada: versi yang masih terbuka tapi sudah diikuti versi lain
+     juga pelanggaran. Tanpa syarat itu baris tersebut lolos, karena di SQL `nxt <> NULL` bernilai
+     `NULL` (tidak diketahui), bukan `TRUE`. Diuji di `pipeline/tests/test_invariants.py`.
 - Di Postgres (tabel `ObservationRevision`), invariant 2 bisa dipaksa dengan exclusion constraint
   `EXCLUDE USING gist (series_id WITH =, period_start WITH =, tstzrange(known_from, known_until) WITH &&)`
   (butuh ekstensi `btree_gist`). DuckDB tidak punya constraint ini, jadi di Silver ia menjadi uji.
