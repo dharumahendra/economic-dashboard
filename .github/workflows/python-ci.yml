@@ -1,0 +1,54 @@
+# Python CI: lint, format check and tests for the uv workspace (docs/PLAN.md §8.3).
+name: python-ci
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "pipeline/**"
+      - "ml/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".python-version"
+      - ".github/workflows/python-ci.yml"
+  pull_request:
+    paths:
+      - "pipeline/**"
+      - "ml/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".python-version"
+      - ".github/workflows/python-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: python-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # setup-uv publishes no moving major tag, so it is pinned to the v10.4.2 commit.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.22"
+          enable-cache: true
+
+      - name: Install (Python from .python-version, packages from uv.lock)
+        run: uv sync --locked
+
+      - name: Lint
+        run: uv run ruff check
+
+      - name: Format check
+        run: uv run ruff format --check
+
+      - name: Test
+        run: uv run pytest
