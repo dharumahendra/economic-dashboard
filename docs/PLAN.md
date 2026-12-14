@@ -370,16 +370,16 @@ economic-dashboard/
 | ID | Sumber | Seri | Frekuensi | Cara ambil | Status / catatan |
 |---|---|---|---|---|---|
 | S-01 | World Bank | Inflasi, PDB nominal, pertumbuhan riil | Tahunan | API JSON | ✅ ada di TS, dipindah ke Python |
-| S-02 | ExchangeRate-API | USD/IDR terbaru | Harian | API (key) | ✅ dipindah |
-| S-03 | Frankfurter | Histori USD/IDR 2005– | Harian | API | ✅ dipindah |
+| S-02 | ExchangeRate-API | USD/IDR terbaru | Harian | API (key) | ✅ dipindah. Satu seri `fx.usd_idr` (diputuskan 14 Des 2026); nilai yang sudah terkumpul menjadi historinya |
+| S-03 | Frankfurter | Histori USD/IDR 2005– | Harian | API | ✅ dipindah. Hanya mengisi tanggal yang tidak ada dari S-02, tanpa mengambil ulang yang sudah ada |
 | S-04 | BPS WebAPI | Pengangguran per pendidikan (var 1179) | Tahunan | API (key) | ✅ dipindah |
 | S-05 | BPS WebAPI | **IHK/inflasi bulanan per kota & kelompok pengeluaran** | Bulanan | API (key) | ⬜ ID variabel dicari di SP-1 |
 | S-06 | BI PIHPS | Harga pangan per kota & komoditas | Harian | Backfill dari arsip Parquet pihak ketiga + pengambilan harian | ⬜ arsip wajib diverifikasi; metode harian & ToS dicek di SP-1 |
 | S-07 | BI | Histori BI-Rate + tautan siaran pers | Per RDG | Halaman histori | ⬜ cek ToS, rate-limit sopan |
 | S-08 | BI | Teks siaran pers RDG | Per RDG | HTML → teks | ⬜ simpan HTML mentah di Bronze |
 | S-09 | BI | JISDOR | Harian | Halaman/unduhan BI | ⬜ |
-| S-10 | Google News | Judul berita per topik | Harian | RSS | 🟡 dipakai tapi belum diarsipkan |
-| S-11 | Manual | Angka sementara sebelum rilis resmi | Ad hoc | `manual_overrides.yaml` | 🟡 sekarang hardcode di TS |
+| S-10 | Google News | Judul berita per topik | Harian | RSS | 🟡 dipakai tapi belum diarsipkan. Feed hanya mengizinkan pemakaian pribadi non-komersial; tetap dipakai karena proyek non-komersial (diputuskan 14 Des 2026) |
+| S-11 | Manual | Angka sementara sebelum rilis resmi | Ad hoc | `manual_overrides.yaml` | 🟡 sekarang hardcode di TS. Tiap angka mencatat dokumen sumber dan tanggal rilis; inflasi BI/BPS (Des ke Des) dan World Bank (rata-rata tahunan) dibedakan |
 | S-12 | Google Trends | Minat pencarian | Mingguan | **[REVIEW]** belum ada API gratis yang stabil | ⬜ opsional |
 | S-13 | Lowongan kerja | Teks lowongan | Harian | **[REVIEW]** ToS | ⬜ SP-10 |
 | S-14 | VIIRS (Earth Engine) | Cahaya malam | Bulanan | Earth Engine | ⬜ SP-11 |
