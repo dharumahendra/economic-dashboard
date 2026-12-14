@@ -22,7 +22,7 @@ from i360_pipeline.lake.hf_sync import (
 )
 from lake_factories import T0, incoming, row, silver, version
 
-REPO = "someone/indonesia360-lake"
+REPO = "someone/machine-indonesia"
 PAYLOAD = b'{"indonesia": {"2024": 2.3}}'
 
 

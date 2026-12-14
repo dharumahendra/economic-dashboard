@@ -583,7 +583,7 @@ Laptop: Intel Arc (tanpa CUDA), RAM 16 GB → cukup untuk pipeline & model klasi
 | `DATABASE_URL` (role `web_reader`) | Vercel | Env Vercel |
 | `PIPELINE_DATABASE_URL` (role `pipeline_writer`) | GitHub Actions | GitHub Secrets |
 | `HF_TOKEN` (fine-grained, tulis hanya ke dataset lake) | Pipeline, inferensi | GitHub Secrets, `pipeline/.env` |
-| `HF_LAKE_REPO` (bukan secret, mis. `username/indonesia360-lake`) | Pipeline | GitHub Variables, `pipeline/.env` |
+| `HF_LAKE_REPO` (bukan secret, mis. `username/machine-indonesia`) | Pipeline | GitHub Variables, `pipeline/.env` |
 | `BPS_API_KEY`, `EXCHANGERATE_API_KEY` | Pipeline | GitHub Secrets, `pipeline/.env` |
 
 `pipeline/.env` dibuat dari `pipeline/.env.example` dan dibaca lewat `uv run --env-file pipeline/.env ...`.

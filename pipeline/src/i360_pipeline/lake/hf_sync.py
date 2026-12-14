@@ -226,7 +226,7 @@ def write_access(whoami: Mapping[str, Any], repo_id: str) -> bool | None:
 def _repo_from_env(value: str | None) -> str:
     repo_id = value or os.environ.get("HF_LAKE_REPO", "")
     if repo_id.count("/") != 1:
-        sys.exit("Set HF_LAKE_REPO (for example: username/indonesia360-lake) or pass --repo.")
+        sys.exit("Set HF_LAKE_REPO (for example: username/machine-indonesia) or pass --repo.")
     return repo_id
 
 
