@@ -628,14 +628,15 @@ flowchart LR
 
 - [x] Pindahkan situs ke `web/`; siapkan folder `pipeline/`, `ml/`, `inference/` (README) dan `.gitignore` root untuk Python, Rust, data & model (ADR-08)
 - [x] Pilih **pnpm**: hapus `package-lock.json`, buat `web/pnpm-lock.yaml`, `postinstall: prisma generate` (B-06)
-- [ ] ESLint flat config + script `lint` (B-07)
-- [ ] Hapus kode mati di `web/`: `app/Economic.tsx`, `components/Navigation.tsx`, `components/FloatingLines.tsx` + dependensi `three`/`@types/three`, `services/economic/worldbank-api-cb.ts`, `scripts/update-data-cb.ts`, folder `generated/prisma` (B-04)
-- [ ] Hapus dependensi `@prisma/adapter-pg` v7 yang tidak dipakai & tidak cocok dengan Prisma 5 (B-12)
-- [ ] Perbaiki/hapus script `db:seed` (B-05)
-- [ ] Hapus blok `cron` di `package.json` (B-01; penjadwalan pindah ke GitHub Actions di SP-1)
-- [ ] Kurangi logging respons API (B-10)
-- [ ] Role Neon `web_reader` dan `pipeline_writer` (NFR-06)
-- [ ] `web-ci.yml`
+- [x] ESLint 9 flat config (`eslint-config-next` 16.1.4) + script `lint` & `typecheck`; 0 error, 0 warning (B-07)
+- [x] Hapus kode mati di `web/`: `app/Economic.tsx`, `components/Navigation.tsx`, `components/FloatingLines.tsx` + dependensi `three`/`@types/three`, `services/economic/worldbank-api-cb.ts`, `scripts/update-data-cb.ts`, folder `generated/prisma` (B-04)
+- [x] Hapus dependensi `@prisma/adapter-pg` v7 yang tidak dipakai & tidak cocok dengan Prisma 5 (B-12)
+- [x] `db:seed` → `scripts/seed-fx-history.ts` (backfill kurs Frankfurter, dipindah dari `services/`) (B-05)
+- [x] Hapus blok `cron` di `package.json` (B-01; penjadwalan pindah ke GitHub Actions di SP-1)
+- [x] Kurangi logging; error dicatat lewat `lib/errors.ts` tanpa URL (URL BPS & ExchangeRate-API memuat API key) (B-10)
+- [x] Route cron menolak request bila `ADMIN_SECRET`/`CRON_SECRET` kosong (sebelumnya header `Bearer undefined` lolos)
+- [ ] Role Neon `web_reader` dan `pipeline_writer` (NFR-06) — dikerjakan manual lewat SQL Editor Neon (role dari Console otomatis `neon_superuser`)
+- [x] `web-ci.yml`: install, typecheck, lint; build hanya jika secret `DATABASE_URL` (role `web_reader`) tersedia
 - [ ] README proyek: tujuan, cara menjalankan, struktur (B-11)
 - [ ] Opsional: pindah Neon ke region Singapura (B-09) **[REVIEW]**
 
