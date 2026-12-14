@@ -388,7 +388,7 @@ economic-dashboard/
 
 | Lapisan | Isi | Format | Aturan |
 |---|---|---|---|
-| **Bronze** | Respons mentah persis seperti diterima (JSON/XML/HTML/CSV) | File asli, path `bronze/{source}/{yyyy}/{mm}/{dd}/{run_id}.{ext}` | **Immutable**, tidak pernah diubah/dihapus |
+| **Bronze** | Respons mentah persis seperti diterima (JSON/XML/HTML/CSV) | File asli, path `bronze/{source}/{yyyy}/{mm}/{dd}/{run_id}-{sha256[:8]}.{ext}` (isi sama → nama sama; isi beda → nama beda, jadi run ulang di hari yang sama tidak bentrok) + `{file}.meta.json` berisi waktu ambil UTC (menjadi `known_from` di Silver) | **Immutable**, tidak pernah diubah/dihapus |
 | **Silver** | Observasi bersih, bertipe, **bitemporal** | Parquet, partisi per `source` | Hanya diubah lewat merge SCD2 (§6.3) |
 | **Gold** | Mart & fitur siap pakai (agregat, fitur model) | Parquet via dbt | Bisa dibangun ulang kapan pun dari Silver |
 | **Serving** | Subset Gold untuk situs + Ledger | Neon Postgres | Anggaran ≤ 500 MB |
