@@ -1,4 +1,5 @@
 import axios from "axios";
+import { describeError } from "@/lib/errors";
 
 const WORLDBANK_BASE_URL =
   process.env.WORLDBANK_BASE_URL || "https://api.worldbank.org/v2/country/ID";
@@ -20,11 +21,11 @@ interface WorldBankItem {
   source: string;
 }
 
-type WorldBankResponse = [any, WorldBankItem[]];
+// The first element is World Bank paging metadata, which is not used.
+type WorldBankResponse = [unknown, WorldBankItem[]];
 
 export async function fetchInflationFromWB() {
   const INDICATOR = "FP.CPI.TOTL.ZG";
-  console.log("🔍 Fetching Inflation from World Bank...");
 
   try {
     const url = `${WORLDBANK_BASE_URL}/indicator/${INDICATOR}?format=json&per_page=35`;
@@ -32,7 +33,6 @@ export async function fetchInflationFromWB() {
 
     if (response.data && Array.isArray(response.data && response.data[1])) {
       const data = response.data[1];
-      console.log(`✅ Get ${data.length} Inflation Data from WB.`);
 
       const formattedDataInflation = data
         .filter((item) => item.value !== null)
@@ -50,9 +50,7 @@ export async function fetchInflationFromWB() {
       );
 
       if (!has2025) {
-        console.log(
-          `Can't found Inflation Data 2025 World Bank. Use manual data from Bank Indonesia...`,
-        );
+        console.warn("[worldbank-api] no 2025 inflation yet; using manual BI value");
 
         formattedDataInflation.unshift({
           date: new Date("2025-01-01"),
@@ -67,7 +65,7 @@ export async function fetchInflationFromWB() {
 
     return [];
   } catch (error) {
-    console.error(`❌ Error fetching Inflation data from World Bank`);
+    console.error("[worldbank-api] inflation request failed:", describeError(error));
     return [];
   }
 }
@@ -75,7 +73,6 @@ export async function fetchInflationFromWB() {
 export async function fetchGDPFromWB() {
   const IND_NOMINAL = "NY.GDP.MKTP.CD";
   const IND_GROWTH = "NY.GDP.MKTP.KD.ZG";
-  console.log("🔍 Fetching GDP & Growth from World Bank");
 
   try {
     const URL_NOMINAL = `${WORLDBANK_BASE_URL}/indicator/${IND_NOMINAL}?format=json&per_page=35`;
@@ -90,10 +87,6 @@ export async function fetchGDPFromWB() {
       resNominal.data && resNominal.data[1] ? resNominal.data[1] : [];
     const dataGrowth =
       resGrowth.data && resGrowth.data[1] ? resGrowth.data[1] : [];
-
-    console.log(
-      `✅ Success! Nominal: ${dataNominal.length} data, Growth: ${dataGrowth.length} data.`,
-    );
 
     const growthMap: Record<string, number> = {};
     
@@ -121,9 +114,7 @@ export async function fetchGDPFromWB() {
     );
 
     if (!has2025) {
-      console.log(
-        `Can't found GDP & Growth 2025 from World Bank. Use manual data from BPS...`,
-      );
+      console.warn("[worldbank-api] no 2025 GDP yet; using manual IMF/BPS values");
 
       formattedDataGDP.unshift({
         date: new Date("2025-01-01"),
@@ -136,9 +127,8 @@ export async function fetchGDPFromWB() {
     // formattedDataGDP.sort((a, b) => a.date.getTime() - b.date.getTime());
 
     return formattedDataGDP;
-  } catch (error: any) {
-    console.error("❌ Error fetching GDP data from World Bank", error.message);
-    if (error.response) console.error("Status: ", error.response.status);
+  } catch (error) {
+    console.error("[worldbank-api] GDP request failed:", describeError(error));
     return [];
   }
 }

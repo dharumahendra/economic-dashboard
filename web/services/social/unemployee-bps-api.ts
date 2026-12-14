@@ -1,4 +1,5 @@
-import axios, { all } from "axios";
+import axios from "axios";
+import { describeError } from "@/lib/errors";
 
 const BPS_BASE_URL =
   process.env.BPS_BASE_URL ||
@@ -45,6 +46,7 @@ export async function fetchUnemployementFromBPS(): Promise<
 
   for (let year = 115; year <= CURRENT_YEAR; year++) {
     try {
+      // The key is part of the path, so this URL must never be logged.
       const url = `${BPS_BASE_URL}/domain/${DOMAIN}/var/${ID_VAR}/th/${year.toString()}/key/${BPS_API_KEY}`;
 
       const response = await axios.get<BPSResponse>(url);
@@ -57,7 +59,6 @@ export async function fetchUnemployementFromBPS(): Promise<
         data.datacontent
       ) {
         const dataYear = year + 1900;
-        console.log(`Found BPS data for year: ${dataYear}`);
 
         const varID = data.var[0].val;
         const turvar = data.turvar[0].val;
@@ -78,11 +79,11 @@ export async function fetchUnemployementFromBPS(): Promise<
         });
         allResults.push(...yearlyData);
       }
-    } catch (error: any) {
-      console.warn(`Can't found data in year ${year + 1900}:`, error.message);
+    } catch (error) {
+      console.warn(`[bps] no data for ${year + 1900}:`, describeError(error));
     }
   }
 
-  console.log(`Total record collected: ${allResults.length}`);
+  console.info(`[bps] collected ${allResults.length} unemployment records`);
   return allResults;
 }

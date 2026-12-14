@@ -1,4 +1,6 @@
 import { XMLParser } from "fast-xml-parser";
+import { describeError } from "@/lib/errors";
+
 const parser = new XMLParser({
   ignoreAttributes: false,
   attributeNamePrefix: "@_",
@@ -21,6 +23,14 @@ const TOPICS = {
 
 export type NewsTopic = keyof typeof TOPICS;
 
+// Shape of one <item> after fast-xml-parser; fields can be missing in the feed.
+interface RssItem {
+  title?: unknown;
+  link?: string;
+  pubDate?: string;
+  source?: string | { "#text"?: string };
+}
+
 export async function getLatestNews(topic: NewsTopic): Promise<NewsItem[]> {
   try {
     const query = TOPICS[topic];
@@ -32,9 +42,9 @@ export async function getLatestNews(topic: NewsTopic): Promise<NewsItem[]> {
     const jsonObj = parser.parse(xmlText);
     const items = jsonObj?.rss?.channel?.item || [];
 
-    const newsArray = Array.isArray(items) ? items : [items];
+    const newsArray: RssItem[] = Array.isArray(items) ? items : [items];
 
-    return newsArray.slice(0, 8).map((item: any) => {
+    return newsArray.slice(0, 8).map((item) => {
       // With attributes enabled the parser turns <source url="..."> into an object.
       const source: string =
         typeof item.source === "string"
@@ -54,7 +64,7 @@ export async function getLatestNews(topic: NewsTopic): Promise<NewsItem[]> {
       };
     });
   } catch (error) {
-    console.error(`❌ Failed get news for ${topic}`, error);
+    console.error(`[news] failed to load "${topic}":`, describeError(error));
     return [];
   }
 }

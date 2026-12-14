@@ -1,5 +1,9 @@
 import axios from "axios";
 import { prisma } from "@/lib/prisma";
+import { describeError } from "@/lib/errors";
+
+// Backfills USD/IDR history from Frankfurter (2005 to now). Idempotent: rows are upserted.
+// Run with `pnpm db:seed`. Replaced by the Python pipeline in SP-1.
 
 const START_YEARS = 2005;
 const END_YEARS = new Date().getFullYear();
@@ -58,8 +62,8 @@ async function seedHistoryBulk() {
       } else {
         console.warn(` Console not found for year ${year}!`);
       }
-    } catch (error: any) {
-      console.error(` Field fetching year ${year}:`, error.message);
+    } catch (error) {
+      console.error(` Failed fetching year ${year}:`, describeError(error));
     }
 
     await new Promise((r) => setTimeout(r, 500));

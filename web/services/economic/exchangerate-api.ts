@@ -1,25 +1,21 @@
 import axios from "axios";
+import { describeError } from "@/lib/errors";
 
 const API_KEY = process.env.EXCHANGERATE_API_KEY;
+// The key is part of the path, so this URL must never be logged.
 const url = `https://v6.exchangerate-api.com/v6/${API_KEY}/latest/USD`;
 
 export async function fetchExchangeRate() {
-  console.log("🔍 Fetching Exchange Rate...");
-
   try {
     const response = await axios.get(url);
-
-    console.log("📩 API Response: ", JSON.stringify(response.data, null, 2));
 
     if (response.data && response.data.result === "success") {
       const rateIDR = response.data.conversion_rates?.IDR;
 
       if (!rateIDR) {
-        console.warn("⚠️ Rate IDR tidak ditemukan dalam convertion_rates");
+        console.warn("[exchangerate-api] IDR missing from conversion_rates");
         return [];
       }
-
-      console.log(`✅ Rate USD to IDR: Rp ${rateIDR}`);
 
       const spread = 0.015;
       const buyRate = Math.floor(rateIDR * (1 - spread));
@@ -35,11 +31,11 @@ export async function fetchExchangeRate() {
         },
       ];
     } else {
-      console.error("API Error Type: ", response.data["error-type"]);
+      console.error("[exchangerate-api] API error:", response.data?.["error-type"]);
       return [];
     }
-  } catch (error: any) {
-    console.error("Network/Axios Error:", error.message);
+  } catch (error) {
+    console.error("[exchangerate-api] request failed:", describeError(error));
     return [];
   }
 }

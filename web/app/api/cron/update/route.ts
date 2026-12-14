@@ -7,13 +7,17 @@ import {
 import { fetchExchangeRate } from "@/services/economic/exchangerate-api";
 import { prisma } from "@/lib/prisma";
 import { formatWIB } from "@/lib/date-utils";
+import { describeError } from "@/lib/errors";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-async function updateAllData() {
-  console.log("🔄 Starting update process...");
+// An unset secret must never authorize: `Bearer ${undefined}` would match the header "Bearer undefined".
+function isAuthorized(request: NextRequest, secret: string | undefined) {
+  return Boolean(secret) && request.headers.get("authorization") === `Bearer ${secret}`;
+}
 
+async function updateAllData() {
   const [inflationData, gdpData, exchangeData] = await Promise.all([
     fetchInflationFromWB(),
     fetchGDPFromWB(),
@@ -83,49 +87,35 @@ async function updateAllData() {
     }
   }
 
+  const stats = { inflation: inflationCount, gdp: gdpCount, kurs: kursCount };
+  console.info("[cron/update] done", stats);
+
   return {
     success: true,
     message: "Data updated successfully",
-    stats: { inflation: inflationCount, gdp: gdpCount, kurs: kursCount },
+    stats,
     timestamp: formatWIB(new Date()),
     timezone: "Asia/Jakarta",
   };
 }
 
-export async function POST(request: NextRequest) {
+async function handle(request: NextRequest, secret: string | undefined, label: string) {
+  if (!isAuthorized(request, secret)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   try {
-    const authHeader = request.headers.get("authorization");
-
-    if (authHeader !== `Bearer ${process.env.ADMIN_SECRET}`) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const result = await updateAllData();
-    return NextResponse.json(result);
-  } catch (error: any) {
-    console.error("Error (POST):", error);
-    return NextResponse.json(
-      { error: error.message || "Failed to update" },
-      { status: 500 },
-    );
+    return NextResponse.json(await updateAllData());
+  } catch (error) {
+    console.error(`[cron/update] ${label} failed:`, describeError(error));
+    return NextResponse.json({ error: "Failed to update" }, { status: 500 });
   }
 }
 
+export async function POST(request: NextRequest) {
+  return handle(request, process.env.ADMIN_SECRET, "POST");
+}
+
 export async function GET(request: NextRequest) {
-  try {
-    const authHeader = request.headers.get("authorization");
-
-    if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-      return NextResponse.json({ error: "Unauthorization" }, { status: 401 });
-    }
-
-    const result = await updateAllData();
-    return NextResponse.json(result);
-  } catch (error: any) {
-    console.error("Error (Cron/GET)", error);
-    return NextResponse.json(
-      { error: error.message || "Failed to update" },
-      { status: 500 },
-    );
-  }
+  return handle(request, process.env.CRON_SECRET, "GET");
 }

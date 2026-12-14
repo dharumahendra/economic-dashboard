@@ -1,5 +1,6 @@
 // Untuk data terbaru dari API -> Disimpan di DB
 import { prisma } from "@/lib/prisma";
+import { describeError } from "@/lib/errors";
 import {
   fetchGDPFromWB,
   fetchInflationFromWB,
@@ -86,7 +87,7 @@ async function updateExchangeRates() {
           currency: item.currency,
         },
       },
-      update: { buyRate: item.buy, sellRate: item.sell },
+      update: { buyRate: item.buy, sellRate: item.sell, rate: item.rateIDR },
       create: {
         date: item.date,
         currency: item.currency,
@@ -130,8 +131,8 @@ async function updateUnemploymentData() {
       });
     }
     console.log("✅ Unemployement Data updated successfully!");
-  } catch (error: any) {
-    console.error("❌ Error updating unemployment data: ", error);
+  } catch (error) {
+    console.error("❌ Error updating unemployment data:", describeError(error));
     throw error;
   }
 }
