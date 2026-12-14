@@ -11,6 +11,7 @@ from i360_pipeline.lake import (
     SilverWriteError,
     bronze_ref,
     read_bronze,
+    read_bronze_meta,
     read_silver,
     write_bronze,
     write_silver,
@@ -23,21 +24,56 @@ WIB = timezone(timedelta(hours=7))
 # --- Bronze -------------------------------------------------------------------------------------
 
 
-def test_bronze_path_uses_the_utc_date():
+def test_bronze_name_has_the_utc_date_and_a_content_hash():
+    # sha256(b"abc") = ba7816bf8f01cfea... (FIPS 180-2 test vector)
     fetched_at = datetime(2026, 12, 15, 2, 0, tzinfo=WIB)  # 2026-12-14 19:00 UTC
-    ref = bronze_ref("worldbank", fetched_at=fetched_at, run_id="2026-12-14", ext="json")
-    assert ref == "bronze/worldbank/2026/12/14/2026-12-14.json"
+    ref = bronze_ref("worldbank", b"abc", fetched_at=fetched_at, run_id="2026-12-14", ext="json")
+    assert ref == "bronze/worldbank/2026/12/14/2026-12-14-ba7816bf.json"
 
 
-def test_bronze_write_is_immutable_and_idempotent(tmp_path):
-    kwargs = {"fetched_at": T0, "run_id": "r1", "ext": "json"}
-    ref = write_bronze(tmp_path, "bps", b'{"a": 1}', **kwargs)
+def test_same_content_on_the_same_day_is_stored_once_with_its_first_fetch_time(tmp_path):
+    later_same_day = T0 + timedelta(hours=5)
+    first = write_bronze(tmp_path, "bps", b'{"a": 1}', fetched_at=T0, run_id="r1", ext="json")
+    again = write_bronze(
+        tmp_path, "bps", b'{"a": 1}', fetched_at=later_same_day, run_id="r1", ext="json"
+    )
 
-    assert write_bronze(tmp_path, "bps", b'{"a": 1}', **kwargs) == ref
-    with pytest.raises(BronzeConflictError):
-        write_bronze(tmp_path, "bps", b'{"a": 2}', **kwargs)
-    assert read_bronze(tmp_path, ref) == b'{"a": 1}'
+    assert again == first
+    assert first.fetched_at == T0
+    assert read_bronze_meta(tmp_path, first.ref) == first
+    assert read_bronze(tmp_path, first.ref) == b'{"a": 1}'
+    assert len([p for p in tmp_path.rglob("*.json") if not p.name.endswith(".meta.json")]) == 1
     assert not list(tmp_path.rglob("*.tmp"))
+
+
+def test_rerun_with_different_content_gets_its_own_file(tmp_path):
+    morning = write_bronze(tmp_path, "fx", b"16100", fetched_at=T0, run_id="r1", ext="txt")
+    noon = write_bronze(
+        tmp_path, "fx", b"16150", fetched_at=T0 + timedelta(hours=5), run_id="r1", ext="txt"
+    )
+
+    assert morning.ref != noon.ref
+    assert read_bronze(tmp_path, morning.ref) == b"16100"
+    assert read_bronze(tmp_path, noon.ref) == b"16150"
+    assert read_bronze_meta(tmp_path, noon.ref).fetched_at == T0 + timedelta(hours=5)
+
+
+def test_fetch_time_is_stored_exactly_in_utc(tmp_path):
+    fetched_at = datetime(2026, 12, 15, 2, 0, 0, 123456, tzinfo=WIB)
+    stored = write_bronze(tmp_path, "bps", b"x", fetched_at=fetched_at, run_id="r1", ext="json")
+    meta = read_bronze_meta(tmp_path, stored.ref)
+    assert meta.fetched_at == fetched_at
+    assert meta.fetched_at.utcoffset() == timedelta(0)
+
+
+def test_existing_file_with_other_content_is_never_overwritten(tmp_path):
+    ref = bronze_ref("bps", b"real", fetched_at=T0, run_id="r1", ext="json")
+    (tmp_path / ref).parent.mkdir(parents=True)
+    (tmp_path / ref).write_bytes(b"something else")  # simulates a hash prefix collision
+
+    with pytest.raises(BronzeConflictError):
+        write_bronze(tmp_path, "bps", b"real", fetched_at=T0, run_id="r1", ext="json")
+    assert (tmp_path / ref).read_bytes() == b"something else"
 
 
 @pytest.mark.parametrize(
@@ -51,7 +87,7 @@ def test_bronze_write_is_immutable_and_idempotent(tmp_path):
 )
 def test_bronze_rejects_unsafe_names_and_naive_times(source, run_id, ext, fetched_at):
     with pytest.raises(ValueError):
-        bronze_ref(source, fetched_at=fetched_at, run_id=run_id, ext=ext)
+        bronze_ref(source, b"x", fetched_at=fetched_at, run_id=run_id, ext=ext)
 
 
 @pytest.mark.parametrize("ref", ["../secret.txt", "/etc/passwd", "silver/x.parquet", ""])
