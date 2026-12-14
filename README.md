@@ -119,6 +119,8 @@ All design documents are in Indonesian:
 
 - [`docs/PLAN.md`](docs/PLAN.md): product spec, architecture, ML protocol, roadmap and decisions
 - [`docs/IDEAS-ML-DE.md`](docs/IDEAS-ML-DE.md): background research for the ML and data ideas
+- [`docs/TEORI.md`](docs/TEORI.md): the theory behind each sub-project (linear algebra, databases,
+  data engineering, AI, time-series statistics) and the formulas implemented by hand
 
 ## License
 

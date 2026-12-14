@@ -2,13 +2,15 @@
 
 > Dokumen ini adalah **pedoman development**. Setiap pekerjaan mengikuti urutan sub-proyek di §9 dan
 > aturan di §5–§8. Latar belakang ide dan referensi riset ada di [`IDEAS-ML-DE.md`](IDEAS-ML-DE.md).
+> Dasar teori (rumus, asumsi, hitungan yang diimplementasikan sendiri) ada di [`TEORI.md`](TEORI.md)
+> dan wajib dirujuk setiap SP dan model card.
 >
 > Status: ✅ sudah ada · 🟡 ada tapi belum lengkap · ⬜ rencana. Bagian bertanda **[REVIEW]** masih
 > menunggu keputusan (lihat §11).
 >
 > Riwayat: v0.1 (12 Des 2026) spesifikasi dasbor · **v0.2 (12 Des 2026)** ditambah arsitektur hybrid
 > Python + Rust, pipeline data, protokol ML, dan roadmap sub-proyek. 14 Des 2026: OD-1 & OD-2
-> diputuskan; situs dipindah ke `web/`.
+> diputuskan; situs dipindah ke `web/`; `TEORI.md` ditambahkan.
 
 ---
 
@@ -356,7 +358,7 @@ economic-dashboard/
 │       └── i360-sim-wasm/  # simulator di browser (SP-9)
 ├── pyproject.toml          # uv workspace (anggota: pipeline, ml)
 ├── .github/workflows/      # web-ci, python-ci, rust-ci, daily, train-dispatch
-└── docs/                   # PLAN.md, IDEAS-ML-DE.md, model-cards/
+└── docs/                   # PLAN.md, IDEAS-ML-DE.md, TEORI.md, model-cards/
 ```
 
 ---
@@ -529,8 +531,9 @@ Berlaku untuk **semua** model. Model yang tidak memenuhi protokol tidak boleh ta
 5. Kalau gagal: **baseline yang tampil**, berlabel "baseline", dan hasil model tetap didokumentasikan.
 
 ### 7.6 Model card (`docs/model-cards/{model}.md`)
-Tujuan · data & periode latih · fitur · arsitektur & hyperparameter · baseline & skor backtest ·
-kalibrasi · keterbatasan & risiko · versi, tanggal, `dataSnapshot`, commit git.
+Tujuan · data & periode latih · fitur · arsitektur & hyperparameter · **dasar teori & asumsi (ID
+`TEORI.md`, rumus inti, cara asumsi diuji)** · baseline & skor backtest · kalibrasi · keterbatasan &
+risiko · versi, tanggal, `dataSnapshot`, commit git.
 
 ### 7.7 Ekspor untuk Rust
 
@@ -599,14 +602,19 @@ Laptop: Intel Arc (tanpa CUDA), RAM 16 GB → cukup untuk pipeline & model klasi
 - **Kualitas kode:** TypeScript strict; Python ruff + type hint; Rust clippy tanpa warning.
 - **Tes:** setiap parser sumber punya tes dengan respons yang direkam; merge SCD2 dan `as_of` wajib
   punya unit test; setiap model punya tes "smoke" yang melatih pada data kecil.
-- **Dokumen:** setiap sub-proyek selesai → update status di dokumen ini + model card bila ada model.
+- **Teori:** desain singkat setiap SP memuat bagian "Dasar teori" berisi ID dari `TEORI.md` (lihat
+  checklist `TEORI.md` §9). Setiap rumus yang diimplementasikan sendiri (`TEORI.md` §8) punya unit
+  test yang membuktikan kebenarannya, bukan hanya tes "jalan tanpa error".
+- **Dokumen:** setiap sub-proyek selesai → update status di dokumen ini + model card bila ada model +
+  `TEORI.md` bila SP memakai teori baru.
 
 ---
 
 ## 9. Roadmap Sub-Proyek
 
-Setiap sub-proyek: **desain singkat disetujui → implementasi → Definition of Done (DoD) terpenuhi →
-status di dokumen ini diperbarui.** Ukuran: S (kecil), M (sedang), L (besar).
+Setiap sub-proyek: **desain singkat (termasuk "Dasar teori", `TEORI.md` §9) disetujui → implementasi →
+Definition of Done (DoD) terpenuhi → status di dokumen ini diperbarui.** Ukuran: S (kecil), M (sedang),
+L (besar).
 
 ```mermaid
 flowchart LR
