@@ -5,11 +5,16 @@ description = "Indonesia360 data pipeline: ingest, bitemporal lake, data quality
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "dagster>=1.13.33",
     "duckdb>=2.0.1",
     "huggingface-hub>=2.7.0",
     "numpy>=2.5.5",
+    "pandera[polars]>=0.36.0",
     "polars>=2.2.0",
+    "psycopg[binary]>=3.3.10",
     "pyarrow>=26.0.1",
+    "pyyaml>=6.0.4",
+    "truststore>=0.10.5",
     "tzdata>=2026.6",
 ]
 

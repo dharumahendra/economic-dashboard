@@ -1,0 +1,57 @@
+# Daily data pipeline (docs/PLAN.md §4.4, §8.3): pull the lake from the Hugging Face dataset,
+# ingest every source into Bronze, check and merge into Silver, push one dataset commit, then
+# export the latest values to Neon. The first run must be a manual one with `backfill`.
+name: daily
+
+on:
+  schedule:
+    - cron: "0 12 * * *" # 12:00 UTC = 19:00 WIB
+  workflow_dispatch:
+    inputs:
+      export:
+        description: "Neon export"
+        type: choice
+        options: [apply, dry-run, skip]
+        default: apply
+      backfill:
+        description: "One-time history import (only on an empty lake)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Never two runs at once: both would pull the same lake commit and the second push would conflict.
+concurrency:
+  group: daily-pipeline
+  cancel-in-progress: false
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      # setup-uv publishes no moving major tag, so it is pinned to the v10.4.2 commit.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.22"
+          enable-cache: true
+
+      - name: Install (packages from uv.lock)
+        run: uv sync --locked
+
+      - name: Run pipeline
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_LAKE_REPO: ${{ vars.HF_LAKE_REPO }}
+          BPS_API_KEY: ${{ secrets.BPS_API_KEY }}
+          EXCHANGERATE_API_KEY: ${{ secrets.EXCHANGE_API_KEY }}
+          PIPELINE_DATABASE_URL: ${{ secrets.PIPELINE_DATABASE_URL }}
+          EXPORT_MODE: ${{ inputs.export || 'apply' }}
+          BACKFILL: ${{ inputs.backfill && 'true' || 'false' }}
+        run: |
+          args=(run --lake "$RUNNER_TEMP/lake" --export "$EXPORT_MODE")
+          if [ "$BACKFILL" = "true" ]; then args+=(--backfill); fi
+          uv run python -m i360_pipeline "${args[@]}"
