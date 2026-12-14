@@ -370,16 +370,16 @@ economic-dashboard/
 | ID | Sumber | Seri | Frekuensi | Cara ambil | Status / catatan |
 |---|---|---|---|---|---|
 | S-01 | World Bank | Inflasi, PDB nominal, pertumbuhan riil | Tahunan | API JSON | ✅ ada di TS, dipindah ke Python |
-| S-02 | ExchangeRate-API | USD/IDR terbaru | Harian | API (key) | ✅ dipindah |
-| S-03 | Frankfurter | Histori USD/IDR 2005– | Harian | API | ✅ dipindah |
+| S-02 | ExchangeRate-API | USD/IDR terbaru | Harian | API (key) | ✅ dipindah. Satu seri `fx.usd_idr` (diputuskan 14 Des 2026); nilai yang sudah terkumpul menjadi historinya |
+| S-03 | Frankfurter | Histori USD/IDR 2005– | Harian | API | ✅ dipindah. Hanya mengisi tanggal yang tidak ada dari S-02, tanpa mengambil ulang yang sudah ada |
 | S-04 | BPS WebAPI | Pengangguran per pendidikan (var 1179) | Tahunan | API (key) | ✅ dipindah |
 | S-05 | BPS WebAPI | **IHK/inflasi bulanan per kota & kelompok pengeluaran** | Bulanan | API (key) | ⬜ ID variabel dicari di SP-1 |
 | S-06 | BI PIHPS | Harga pangan per kota & komoditas | Harian | Backfill dari arsip Parquet pihak ketiga + pengambilan harian | ⬜ arsip wajib diverifikasi; metode harian & ToS dicek di SP-1 |
 | S-07 | BI | Histori BI-Rate + tautan siaran pers | Per RDG | Halaman histori | ⬜ cek ToS, rate-limit sopan |
 | S-08 | BI | Teks siaran pers RDG | Per RDG | HTML → teks | ⬜ simpan HTML mentah di Bronze |
 | S-09 | BI | JISDOR | Harian | Halaman/unduhan BI | ⬜ |
-| S-10 | Google News | Judul berita per topik | Harian | RSS | 🟡 dipakai tapi belum diarsipkan |
-| S-11 | Manual | Angka sementara sebelum rilis resmi | Ad hoc | `manual_overrides.yaml` | 🟡 sekarang hardcode di TS |
+| S-10 | Google News | Judul berita per topik | Harian | RSS | 🟡 dipakai tapi belum diarsipkan. Feed hanya mengizinkan pemakaian pribadi non-komersial; tetap dipakai karena proyek non-komersial (diputuskan 14 Des 2026) |
+| S-11 | Manual | Angka sementara sebelum rilis resmi | Ad hoc | `manual_overrides.yaml` | 🟡 sekarang hardcode di TS. Tiap angka mencatat dokumen sumber dan tanggal rilis; inflasi BI/BPS (Des ke Des) dan World Bank (rata-rata tahunan) dibedakan |
 | S-12 | Google Trends | Minat pencarian | Mingguan | **[REVIEW]** belum ada API gratis yang stabil | ⬜ opsional |
 | S-13 | Lowongan kerja | Teks lowongan | Harian | **[REVIEW]** ToS | ⬜ SP-10 |
 | S-14 | VIIRS (Earth Engine) | Cahaya malam | Bulanan | Earth Engine | ⬜ SP-11 |
@@ -455,7 +455,7 @@ Hasil setiap uji disimpan ke tabel Neon `DataQualityCheck` dan ditampilkan di `/
 | `ModelVersion` | Model aktif, tag HF, metrik backtest, URL model card | Admin (via pipeline) |
 | `Forecast` | Prediksi (Ledger) | Inferensi Rust, **append-only** |
 | `ForecastScore` | Skor prediksi setelah angka resmi rilis | Pipeline |
-| `CommodityPrice` | Belum dipakai | Dihapus atau dipakai di SP-8 **[REVIEW]** |
+| `CommodityPrice` | Belum dipakai; diputuskan tetap dipakai (OD-7), kolomnya disesuaikan di SP-1c | Pipeline |
 
 Role Postgres: `web_reader` (SELECT saja), `pipeline_writer` (tulis semua kecuali UPDATE/DELETE pada
 `Forecast`).
@@ -582,8 +582,11 @@ Laptop: Intel Arc (tanpa CUDA), RAM 16 GB → cukup untuk pipeline & model klasi
 |---|---|---|
 | `DATABASE_URL` (role `web_reader`) | Vercel | Env Vercel |
 | `PIPELINE_DATABASE_URL` (role `pipeline_writer`) | GitHub Actions | GitHub Secrets |
-| `HF_TOKEN` | Pipeline, inferensi | GitHub Secrets, `.env` lokal |
-| `BPS_API_KEY`, `EXCHANGERATE_API_KEY` | Pipeline | GitHub Secrets, `.env` lokal |
+| `HF_TOKEN` (fine-grained, tulis hanya ke dataset lake) | Pipeline, inferensi | GitHub Secrets, `pipeline/.env` |
+| `HF_LAKE_REPO` (bukan secret, mis. `username/indonesia360-lake`) | Pipeline | GitHub Variables, `pipeline/.env` |
+| `BPS_API_KEY`, `EXCHANGERATE_API_KEY` | Pipeline | GitHub Secrets, `pipeline/.env` |
+
+`pipeline/.env` dibuat dari `pipeline/.env.example` dan dibaca lewat `uv run --env-file pipeline/.env ...`.
 | Token Kaggle | Laptop | File konfigurasi Kaggle di folder user |
 
 ### 8.3 Workflow GitHub Actions
@@ -653,19 +656,29 @@ flowchart LR
 ### SP-1 · Fondasi Data (L)
 **Tujuan:** semua data mengalir lewat pipeline Python bitemporal; web hanya membaca.
 
-- [ ] Inisialisasi uv workspace (`pipeline/`, `ml/`) + `python-ci.yml`
-- [ ] Modul `lake/`: penyimpanan Bronze, merge SCD2, `as_of`, sinkronisasi dataset HF privat (+ unit test)
-- [ ] Port sumber yang sudah ada: S-01, S-02, S-03, S-04 (+ tes dengan respons rekaman)
-- [ ] `manual_overrides.yaml` menggantikan angka 2025 yang di-hardcode (B-03, S-11)
-- [ ] Sumber baru: S-05 IHK bulanan BPS (cari ID variabel), S-07/S-08 BI-Rate + siaran pers, S-09 JISDOR, S-10 arsip berita
-- [ ] S-06 PIHPS: impor arsip, **verifikasi** ≥ 50 sampel acak terhadap bi.go.id/hargapangan, tentukan metode ambil harian (cek ToS)
-- [ ] Kontrak pandera + uji kualitas §6.4
-- [ ] Proyek dbt Silver → Gold
-- [ ] Aset Dagster + `daily.yml`
-- [ ] Ekspor Gold → Neon (tabel §6.5) + migrasi Prisma
+Dipecah menjadi tiga tahap, masing-masing satu atau beberapa PR kecil (diputuskan 14 Des 2026):
+- **SP-1a:** fondasi lake, 4 sumber lama (S-01–S-04), arsip berita (S-10), `manual_overrides`, uji
+  kualitas, `daily.yml`, dan ekspor ke tabel Neon yang sudah ada. Tampilan web tidak berubah, tapi
+  datanya sudah lewat pipeline.
+- **SP-1b:** sumber yang dibutuhkan SP-3 dan SP-6: BI-Rate, siaran pers, JISDOR (S-07–S-09).
+- **SP-1c:** IHK bulanan (S-05), PIHPS (S-06), halaman `/pipeline`, riwayat revisi.
+
+- [x] [1a] Inisialisasi uv workspace (`pipeline/`, `ml/`) + `python-ci.yml`
+- [x] [1a] Modul `lake/`: penyimpanan Bronze, merge SCD2, `as_of`, sinkronisasi dataset HF privat (+ unit test). Sinkronisasi diuji dengan hub tiruan; uji ke HF sungguhan lewat `hf_sync check` setelah `HF_TOKEN` ada
+- [ ] [1a] Port sumber yang sudah ada: S-01, S-02, S-03, S-04 (+ tes dengan respons rekaman)
+- [ ] [1a] `manual_overrides.yaml` menggantikan angka 2025 yang di-hardcode (B-03, S-11)
+- [ ] [1a] S-10 arsip berita
+- [ ] [1a] Kontrak pandera + uji kualitas §6.4
+- [ ] [1a] Aset Dagster + `daily.yml`
+- [ ] [1a] Ekspor ke tabel Neon yang sudah ada (§6.5)
+- [ ] [1b] S-07/S-08 BI-Rate + siaran pers, S-09 JISDOR
+- [ ] [1c] S-05 IHK bulanan BPS (cari ID variabel)
+- [ ] [1c] S-06 PIHPS: impor arsip, **verifikasi** ≥ 50 sampel acak terhadap bi.go.id/hargapangan, tentukan metode ambil harian (cek ToS)
+- [ ] [1c] Proyek dbt Silver → Gold
+- [ ] [1c] Ekspor Gold → tabel Neon baru (§6.5) + migrasi Prisma
+- [ ] [1c] Halaman `/pipeline` (F-32) dan "Riwayat revisi" (F-20e)
+- [ ] [1c] Inflasi bulanan di `/economic` (F-18)
 - [ ] Nonaktifkan ingest TypeScript (`/api/cron/update`, `scripts/update-data.ts`) setelah pipeline stabil 7 hari
-- [ ] Halaman `/pipeline` (F-32) dan "Riwayat revisi" (F-20e)
-- [ ] Inflasi bulanan di `/economic` (F-18)
 
 **DoD:** `daily.yml` sukses 7 hari berturut-turut; seluruh halaman membaca data dari pipeline; uji
 `as_of` lulus; Neon < 500 MB; `/pipeline` menampilkan status nyata.
@@ -802,8 +815,8 @@ Prasyarat: arsip berita ≥ 6 bulan (dimulai di SP-1).
 | OD-3 | Lisensi repo & dataset turunan publik? | Data BI/BPS mungkin punya syarat redistribusi | Kode MIT; dataset tetap privat sampai lisensi dicek |
 | OD-4 | Pindah Neon ke region Singapura? | Latensi dari Indonesia | Ya, saat SP-0 (gratis, perlu dump/restore) |
 | OD-5 | Google Trends dipakai? | Tidak ada API gratis yang stabil | Tidak, kecuali unduhan manual |
-| OD-6 | Deploy ke Vercel kapan? | Situs belum online | Setelah SP-0. Root Directory = `web`; Ignored Build Step supaya hanya build bila `web/` berubah (pipeline akan commit harian) |
-| OD-7 | Tabel `CommodityPrice` dipakai atau dihapus? | Skema | Diganti `FoodPriceWeekly` (SP-1) |
+| OD-6 | ~~Deploy ke Vercel kapan?~~ **Diputuskan 14 Des 2026: saat dibutuhkan, dilakukan pemilik repo** | Situs belum online | Root Directory = `web`; env `DATABASE_URL` role `web_reader`; Ignored Build Step supaya hanya build bila `web/` berubah (pipeline akan commit harian) |
+| OD-7 | ~~Tabel `CommodityPrice` dipakai atau dihapus?~~ **Diputuskan 14 Des 2026: dipakai** | Skema | Bentuk kolomnya disesuaikan saat ekspor PIHPS (SP-1c) |
 
 ---
 
