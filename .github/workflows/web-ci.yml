@@ -1,0 +1,64 @@
+# Web CI: type-check, lint and build the Next.js app in web/ (docs/PLAN.md §8.3).
+name: web-ci
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "web/**"
+      - ".github/workflows/web-ci.yml"
+  pull_request:
+    paths:
+      - "web/**"
+      - ".github/workflows/web-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: web
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Read-only role (web_reader). `next build` prerenders pages from Neon, so the build step
+      # needs it; without the secret only type-check and lint run.
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: web/package.json
+          cache: true
+          cache_dependency_path: web/pnpm-lock.yaml
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Install (also runs prisma generate)
+        run: pnpm install --frozen-lockfile
+
+      - name: Type-check
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Build
+        if: env.DATABASE_URL != ''
+        run: pnpm build
+
+      - name: Build skipped
+        if: env.DATABASE_URL == ''
+        run: echo "::notice::Build skipped because the DATABASE_URL secret (role web_reader) is not set."
