@@ -783,8 +783,8 @@ Prasyarat: arsip berita ≥ 6 bulan (dimulai di SP-1).
 
 | ID | Pertanyaan | Dampak | Usulan default |
 |---|---|---|---|
-| OD-1 | Repo dijadikan publik? | GitHub Actions gratis tanpa batas hanya di repo publik; repo privat memakai kuota menit bulanan | Publik setelah SP-0 (cek dulu riwayat git bebas secret) |
-| OD-2 | Seberapa nyaman dengan Rust? | Menentukan kecepatan SP-4 | SP-4 tetap setelah SP-3; belajar Rust sambil SP-1–SP-3 |
+| OD-1 | ~~Repo dijadikan publik?~~ **Diputuskan 14 Des 2026: publik** | GitHub Actions gratis tanpa batas hanya di repo publik; repo privat memakai kuota menit bulanan | Dibuka publik di akhir SP-0. Riwayat git sudah dicek 14 Des 2026: tidak ada nilai secret `.env` yang pernah ter-commit |
+| OD-2 | ~~Seberapa nyaman dengan Rust?~~ **Diputuskan 14 Des 2026: data & ML hanya Python + Rust; web tetap TypeScript** | Menentukan kecepatan SP-4 | SP-4 tetap setelah SP-3; belajar Rust sambil SP-1–SP-3 |
 | OD-3 | Lisensi repo & dataset turunan publik? | Data BI/BPS mungkin punya syarat redistribusi | Kode MIT; dataset tetap privat sampai lisensi dicek |
 | OD-4 | Pindah Neon ke region Singapura? | Latensi dari Indonesia | Ya, saat SP-0 (gratis, perlu dump/restore) |
 | OD-5 | Google Trends dipakai? | Tidak ada API gratis yang stabil | Tidak, kecuali unduhan manual |
