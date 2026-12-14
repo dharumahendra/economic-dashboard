@@ -34,7 +34,7 @@ const MARGIN = { top: 8, right: 8, bottom: 0, left: 0 };
 const ACTIVE_DOT = { r: 4, fill: COLOR, stroke: palette.surface, strokeWidth: 2 };
 
 // Both plots share one tooltip that reads both measures for the hovered year.
-function renderTooltip({ active, payload }: TooltipContentProps<number, string>) {
+function renderTooltip({ active, payload }: TooltipContentProps) {
   if (!active || !payload?.length) return null;
   const point = payload[0].payload as PlotPoint;
 

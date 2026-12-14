@@ -7,7 +7,8 @@
 > menunggu keputusan (lihat §11).
 >
 > Riwayat: v0.1 (12 Des 2026) spesifikasi dasbor · **v0.2 (12 Des 2026)** ditambah arsitektur hybrid
-> Python + Rust, pipeline data, protokol ML, dan roadmap sub-proyek.
+> Python + Rust, pipeline data, protokol ML, dan roadmap sub-proyek. 14 Des 2026: OD-1 & OD-2
+> diputuskan; situs dipindah ke `web/`.
 
 ---
 
@@ -323,7 +324,10 @@ flowchart LR
 
 ```
 economic-dashboard/
-├── app/ components/ lib/ prisma/ public/ ...   # Next.js (tetap di root)
+├── web/                                        # TypeScript: situs Next.js + Prisma (pnpm)
+│   ├── app/ components/ lib/ services/ prisma/ public/ scripts/
+│   ├── package.json · pnpm-lock.yaml
+│   └── .env                # lokal saja, tidak di-commit
 ├── pipeline/                                   # Python: data engineering
 │   ├── pyproject.toml
 │   ├── src/i360_pipeline/
@@ -583,7 +587,7 @@ Laptop: Intel Arc (tanpa CUDA), RAM 16 GB → cukup untuk pipeline & model klasi
 
 | Workflow | Pemicu | Isi |
 |---|---|---|
-| `web-ci.yml` | PR & push | `pnpm install`, `tsc --noEmit`, ESLint, `next build` |
+| `web-ci.yml` | PR & push (path `web/`) | Di `web/`: `pnpm install --frozen-lockfile` (ikut `prisma generate`), `tsc --noEmit`, ESLint, `next build`. Build me-*prerender* halaman dari Neon, jadi butuh secret `DATABASE_URL` role `web_reader` |
 | `python-ci.yml` | PR & push (path `pipeline/`, `ml/`) | `uv sync`, ruff, pytest, `dbt build` dengan data fixture |
 | `rust-ci.yml` | PR & push (path `inference/`) | `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test` (termasuk parity) |
 | `daily.yml` | Jadwal 12.00 UTC (19.00 WIB) + manual | Flow §4.4; `concurrency` mencegah run bertumpuk |
@@ -622,9 +626,10 @@ flowchart LR
 ### SP-0 · Beres-beres (S)
 **Tujuan:** fondasi web sehat sebelum menambah bahasa baru.
 
-- [ ] Pilih **pnpm**: hapus `package-lock.json`, buat `pnpm-lock.yaml` (B-06)
+- [x] Pindahkan situs ke `web/`; siapkan folder `pipeline/`, `ml/`, `inference/` (README) dan `.gitignore` root untuk Python, Rust, data & model (ADR-08)
+- [x] Pilih **pnpm**: hapus `package-lock.json`, buat `web/pnpm-lock.yaml`, `postinstall: prisma generate` (B-06)
 - [ ] ESLint flat config + script `lint` (B-07)
-- [ ] Hapus kode mati: `app/Economic.tsx`, `components/Navigation.tsx`, `components/FloatingLines.tsx` + dependensi `three`/`@types/three`, `services/economic/worldbank-api-cb.ts`, `scripts/update-data-cb.ts` (B-04)
+- [ ] Hapus kode mati di `web/`: `app/Economic.tsx`, `components/Navigation.tsx`, `components/FloatingLines.tsx` + dependensi `three`/`@types/three`, `services/economic/worldbank-api-cb.ts`, `scripts/update-data-cb.ts`, folder `generated/prisma` (B-04)
 - [ ] Hapus dependensi `@prisma/adapter-pg` v7 yang tidak dipakai & tidak cocok dengan Prisma 5 (B-12)
 - [ ] Perbaiki/hapus script `db:seed` (B-05)
 - [ ] Hapus blok `cron` di `package.json` (B-01; penjadwalan pindah ke GitHub Actions di SP-1)
@@ -772,7 +777,7 @@ Prasyarat: arsip berita ≥ 6 bulan (dimulai di SP-1).
 | ADR-05 | Inferensi **batch harian**; interaktif hanya lewat WASM di browser | Tidak ada server Python/Rust gratis yang selalu hidup |
 | ADR-06 | GPU dari **Kaggle**, cadangan Colab | Kuota jelas ±30 jam/minggu |
 | ADR-07 | Ledger **append-only + hash chain** + head harian di git | Rekam jejak dapat diverifikasi publik |
-| ADR-08 | **Monorepo**: pnpm (web), uv workspace (Python), Cargo workspace (Rust) | Satu tempat, satu riwayat |
+| ADR-08 | **Monorepo, satu folder per bagian**: `web/` (pnpm), `pipeline/` + `ml/` (uv workspace), `inference/` (Cargo workspace). Data & file model tidak di git (ADR-03) | Kontrak web ↔ pipeline berubah dalam satu PR; satu link portofolio menunjukkan sistem utuh; secret & workflow di satu tempat. Repo tetap kecil karena hanya berisi kode |
 | ADR-09 | Pelabelan **manual** (Label Studio), tanpa API LLM | Model benar-benar milik sendiri; gratis |
 | ADR-10 | Model yang gagal syarat promosi tidak tampil; baseline yang tampil | Kejujuran evaluasi |
 | ADR-11 | Ingest TypeScript dihentikan setelah SP-1 | Satu jalur data |
@@ -788,7 +793,7 @@ Prasyarat: arsip berita ≥ 6 bulan (dimulai di SP-1).
 | OD-3 | Lisensi repo & dataset turunan publik? | Data BI/BPS mungkin punya syarat redistribusi | Kode MIT; dataset tetap privat sampai lisensi dicek |
 | OD-4 | Pindah Neon ke region Singapura? | Latensi dari Indonesia | Ya, saat SP-0 (gratis, perlu dump/restore) |
 | OD-5 | Google Trends dipakai? | Tidak ada API gratis yang stabil | Tidak, kecuali unduhan manual |
-| OD-6 | Deploy ke Vercel kapan? | Situs belum online | Setelah SP-0 |
+| OD-6 | Deploy ke Vercel kapan? | Situs belum online | Setelah SP-0. Root Directory = `web`; Ignored Build Step supaya hanya build bila `web/` berubah (pipeline akan commit harian) |
 | OD-7 | Tabel `CommodityPrice` dipakai atau dihapus? | Skema | Diganti `FoodPriceWeekly` (SP-1) |
 
 ---
