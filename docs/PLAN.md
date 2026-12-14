@@ -680,6 +680,18 @@ Dipecah menjadi tiga tahap, masing-masing satu atau beberapa PR kecil (diputuska
 - [ ] [1c] Inflasi bulanan di `/economic` (F-18)
 - [ ] Nonaktifkan ingest TypeScript (`/api/cron/update`, `scripts/update-data.ts`) setelah pipeline stabil 7 hari
 
+Keputusan SP-1a (disetujui 14 Des 2026):
+- `series_id`: `wb.cpi.inflation`, `wb.gdp.current_usd`, `wb.gdp.real_growth`,
+  `bps.cpi.inflation.dec_yoy`, `fx.usd_idr`, `bps.unemployment.education.{1-6}` (`catalog.py`).
+- `manual_overrides.yaml` kosong; angka 2025 di web memakai rilis resmi World Bank.
+- `known_from` perkiraan: arsip WDI = tanggal 1 bulan rilis; histori Frankfurter dari Neon = awal
+  hari berikutnya (UTC). Baris ExchangeRate-API memakai waktu ambil asli.
+- Frankfurter hanya mengisi hari kerja setelah hari terakhir yang diketahui; lubang lama tidak
+  dicoba ulang.
+- Ekspor Neon: diff tanpa DELETE, tahun ≥ 1990, kurs dicocokkan per hari kalender, langsung
+  `apply` dari `daily.yml`.
+- Run harian menolak lake kosong; run pertama = dispatch manual dengan `backfill`.
+
 **DoD:** `daily.yml` sukses 7 hari berturut-turut; seluruh halaman membaca data dari pipeline; uji
 `as_of` lulus; Neon < 500 MB; `/pipeline` menampilkan status nyata.
 
