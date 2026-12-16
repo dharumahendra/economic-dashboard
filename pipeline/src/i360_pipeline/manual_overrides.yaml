@@ -1,0 +1,21 @@
+# Angka sementara sebelum rilis resmi (docs/PLAN.md §6.1 S-11).
+#
+# Setiap entri wajib mencatat penerbit, dokumen sumber, dan tanggal rilis. Begitu sumber resmi
+# memuat periode yang sama, angka manual ditutup otomatis; angka manual tidak pernah menggantikan
+# angka resmi. Inflasi BI/BPS (Desember ke Desember) memakai seri `bps.cpi.inflation.dec_yoy`,
+# inflasi World Bank (rata-rata tahunan) memakai `wb.cpi.inflation`.
+#
+# Contoh entri:
+#   - series_id: bps.cpi.inflation.dec_yoy
+#     period: 2025              # tahun untuk seri tahunan, tanggal (YYYY-MM-DD) untuk seri harian
+#     value: 1.23               # contoh, bukan angka asli
+#     publisher: BPS
+#     document: "judul atau URL dokumen sumber, mis. Berita Resmi Statistik IHK Desember"
+#     released: 2026-01-02      # tanggal angka diumumkan
+#     note: opsional
+#
+# Angka 2025 yang dulu di-hardcode di web/services/economic/worldbank-api.ts (inflasi 2.37 dari
+# "BI (Temporary Manual)", PDB 1.44e12 dengan pertumbuhan 5.01 dari "IMF & BPS") tidak dimasukkan:
+# World Bank sudah merilis angka resmi 2025, dan dokumen sumber angka lama tidak tercatat.
+
+overrides: []

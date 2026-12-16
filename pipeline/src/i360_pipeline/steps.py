@@ -1,0 +1,339 @@
+"""Pipeline steps (PLAN §4.4): fetch each source into Bronze, check, merge into Silver.
+
+The steps are plain functions so they can be tested without Dagster; `assets.py` wires them into
+the daily Dagster job. A failing source is isolated: its error is recorded, its Bronze files stay
+stored, and the other sources carry on.
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime
+from pathlib import Path
+
+import polars as pl
+
+from i360_pipeline import catalog
+from i360_pipeline.contracts.quality import (
+    Finding,
+    check_batch,
+    completeness_findings,
+    freshness_findings,
+    spike_findings,
+)
+from i360_pipeline.http import FetchError, Http
+from i360_pipeline.lake import (
+    BronzeFile,
+    MergeError,
+    latest,
+    merge,
+    read_silver,
+    write_bronze,
+    write_silver,
+)
+from i360_pipeline.lake.schema import MANUAL_SOURCE
+from i360_pipeline.sources import ParseError, bps, fx, manual, news, worldbank
+
+SERIES_FILE = Path("silver", "series", "data.parquet")
+
+
+@dataclass(frozen=True)
+class Settings:
+    lake_repo: str | None
+    bps_api_key: str | None
+    exchangerate_api_key: str | None
+    database_url: str | None
+
+    @classmethod
+    def from_env(cls) -> Settings:
+        def env(name: str) -> str | None:
+            return os.environ.get(name) or None
+
+        return cls(
+            lake_repo=env("HF_LAKE_REPO"),
+            bps_api_key=env("BPS_API_KEY"),
+            exchangerate_api_key=env("EXCHANGERATE_API_KEY"),
+            database_url=env("PIPELINE_DATABASE_URL"),
+        )
+
+
+@dataclass
+class Run:
+    root: Path
+    run_id: str
+    settings: Settings
+    http: Http = field(default_factory=Http)
+    clock: Callable[[], datetime] = lambda: datetime.now(UTC)
+
+    def fetch(
+        self, bronze_source: str, url: str, *, label: str, ext: str
+    ) -> tuple[bytes, BronzeFile]:
+        payload = self.http.get(url, label=label)
+        return payload, self.store(bronze_source, payload, ext=ext)
+
+    def store(self, bronze_source: str, payload: bytes, *, ext: str) -> BronzeFile:
+        return write_bronze(
+            self.root, bronze_source, payload, fetched_at=self.clock(), run_id=self.run_id, ext=ext
+        )
+
+
+@dataclass(frozen=True)
+class Batch:
+    source: str
+    incoming: pl.DataFrame
+    known_at: datetime
+    known_at_estimated: bool = False
+
+
+@dataclass
+class SourceResult:
+    name: str
+    batches: list[Batch] = field(default_factory=list)
+    findings: list[Finding] = field(default_factory=list)
+    error: str | None = None
+
+
+def new_run_id(now: datetime, suffix: str | None = None) -> str:
+    stamp = now.astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
+    return f"{stamp}-{suffix}" if suffix else stamp
+
+
+def _guard(name: str, body: Callable[[SourceResult], None]) -> SourceResult:
+    result = SourceResult(name)
+    try:
+        body(result)
+    except (FetchError, ParseError, OSError) as error:
+        result.error = f"{type(error).__name__}: {error}"
+        result.batches.clear()
+    return result
+
+
+# --- sources -------------------------------------------------------------------------------------
+
+
+def ingest_worldbank_archive(run: Run) -> SourceResult:
+    """Every archived WDI release, dated by its month (one-time backfill, before current runs)."""
+
+    def body(result: SourceResult) -> None:
+        payload, _ = run.fetch(
+            "worldbank", worldbank.versions_url(), label="worldbank versions", ext="json"
+        )
+        for version in worldbank.parse_versions(payload):
+            known_at = worldbank.version_date(version)
+            for indicator in worldbank.INDICATORS:
+                payload, ref = run.fetch(
+                    "worldbank",
+                    worldbank.archive_url(indicator, version),
+                    label=f"worldbank archive {indicator} {version}",
+                    ext="json",
+                )
+                rows = worldbank.parse_archive(payload, ref.ref, version)
+                result.batches.append(Batch(worldbank.SOURCE, rows, known_at, True))
+
+    return _guard("worldbank_archive", body)
+
+
+def ingest_worldbank(run: Run) -> SourceResult:
+    """The current WDI values (latest release)."""
+
+    def body(result: SourceResult) -> None:
+        for indicator in worldbank.INDICATORS:
+            payload, ref = run.fetch(
+                "worldbank",
+                worldbank.current_url(indicator),
+                label=f"worldbank {indicator}",
+                ext="json",
+            )
+            rows = worldbank.parse_current(payload, ref.ref)
+            result.batches.append(Batch(worldbank.SOURCE, rows, ref.fetched_at))
+
+    return _guard("worldbank", body)
+
+
+def ingest_fx(run: Run) -> SourceResult:
+    """Today's USD/IDR from ExchangeRate-API, then Frankfurter for the days the pipeline missed."""
+
+    def body(result: SourceResult) -> None:
+        known = fx.known_days(latest(read_silver(run.root)))
+        if run.settings.exchangerate_api_key:
+            try:
+                payload, ref = run.fetch(
+                    "exchangerate_api",
+                    fx.latest_url(run.settings.exchangerate_api_key),
+                    label="exchangerate-api latest",
+                    ext="json",
+                )
+                rows = fx.parse_latest(payload, ref.ref)
+                result.batches.append(Batch(fx.ERAPI_SOURCE, rows, ref.fetched_at))
+                known |= set(rows.get_column("period_start").to_list())
+            except (FetchError, ParseError) as error:
+                result.findings.append(Finding("fetch", "error", f"exchangerate-api: {error}"))
+        else:
+            result.findings.append(Finding("fetch", "error", "EXCHANGERATE_API_KEY is not set"))
+
+        gap = fx.gap_days(known, run.clock().date())
+        if gap:
+            payload, ref = run.fetch(
+                "frankfurter",
+                fx.frankfurter_url(gap[0], gap[-1]),
+                label="frankfurter gap",
+                ext="json",
+            )
+            rows = fx.parse_frankfurter(payload, ref.ref, only=gap)
+            result.batches.append(Batch(fx.FRANKFURTER_SOURCE, rows, ref.fetched_at))
+
+    return _guard("fx", body)
+
+
+def ingest_fx_legacy(run: Run, rows: Iterable[tuple[datetime, float, str | None]]) -> SourceResult:
+    """One-time backfill: the USD/IDR history already in Neon becomes the lake's history."""
+
+    def body(result: SourceResult) -> None:
+        payload = fx.neon_legacy_payload(rows)
+        ref = run.store(fx.NEON_LEGACY_BRONZE, payload, ext="json")
+        parsed = fx.parse_neon_legacy(payload, ref.ref)
+        for source, part in parsed.group_by("source", maintain_order=True):
+            result.batches.append(Batch(str(source[0]), part, ref.fetched_at))
+
+    return _guard("fx_legacy", body)
+
+
+def ingest_bps(run: Run, years: Iterable[int]) -> SourceResult:
+    def body(result: SourceResult) -> None:
+        key = run.settings.bps_api_key
+        if not key:
+            raise ParseError("BPS_API_KEY is not set")
+        for year in years:
+            payload, ref = run.fetch(
+                "bps",
+                bps.data_url(bps.UNEMPLOYMENT_VAR, year, key),
+                label=f"bps var {bps.UNEMPLOYMENT_VAR} {year}",
+                ext="json",
+            )
+            rows = bps.parse_unemployment(payload, ref.ref)
+            result.findings += completeness_findings(
+                rows,
+                [catalog.unemployment_series_id(c) for c in catalog.BPS_EDUCATION],
+                "bps unemployment",
+            )
+            result.batches.append(Batch(bps.SOURCE, rows, ref.fetched_at))
+
+    return _guard("bps", body)
+
+
+def ingest_manual(run: Run, path: Path = manual.DEFAULT_PATH) -> SourceResult:
+    def body(result: SourceResult) -> None:
+        payload = path.read_bytes()
+        ref = run.store(MANUAL_SOURCE, payload, ext="yaml")
+        rows = manual.parse_overrides(payload, ref.ref, today=run.clock().date())
+        if rows.height:
+            result.batches.append(Batch(MANUAL_SOURCE, rows, ref.fetched_at))
+
+    return _guard("manual", body)
+
+
+@dataclass
+class NewsResult:
+    added: int = 0
+    errors: list[str] = field(default_factory=list)
+
+
+def ingest_news(run: Run) -> NewsResult:
+    """Fetch every topic feed into Bronze and append unseen headlines to the news table."""
+    result = NewsResult()
+    table = news.read_news(run.root)
+    for topic, query in news.TOPICS.items():
+        try:
+            payload, ref = run.fetch(
+                news.SOURCE, news.feed_url(query), label=f"google news {topic}", ext="xml"
+            )
+            items = news.parse_feed(
+                payload, topic=topic, raw_ref=ref.ref, fetched_at=ref.fetched_at
+            )
+        except (FetchError, ParseError, OSError) as error:
+            result.errors.append(f"{topic}: {type(error).__name__}: {error}")
+            continue
+        table, added = news.append_news(table, items)
+        result.added += added
+    news.write_news(run.root, table)
+    return result
+
+
+# --- merge ---------------------------------------------------------------------------------------
+
+
+@dataclass
+class MergeSummary:
+    inserted: int = 0
+    revised: int = 0
+    unchanged: int = 0
+    rejected: list[str] = field(default_factory=list)  # sources whose batches were not merged
+    findings: dict[str, list[Finding]] = field(default_factory=dict)
+
+
+def merge_results(run: Run, results: Iterable[SourceResult]) -> tuple[pl.DataFrame, MergeSummary]:
+    """Check every batch, merge the accepted ones in time order, and write Silver."""
+    silver = read_silver(run.root)
+    summary = MergeSummary()
+    accepted: list[Batch] = []
+    for result in results:
+        findings = summary.findings.setdefault(result.name, [])
+        findings.extend(result.findings)
+        if result.error:
+            findings.append(Finding("fetch", "error", result.error))
+            summary.rejected.append(result.name)
+            continue
+        checked = []
+        for batch in result.batches:
+            rows, batch_findings = check_batch(batch.incoming)
+            findings.extend(batch_findings)
+            checked.append(Batch(batch.source, rows, batch.known_at, batch.known_at_estimated))
+        if any(f.is_error and f.check != "fetch" for f in findings):
+            summary.rejected.append(result.name)  # the whole source waits; Bronze stays stored
+            continue
+        accepted.extend(checked)
+
+    for batch in sorted(accepted, key=lambda b: b.known_at):
+        if not batch.incoming.height:
+            continue
+        try:
+            merged = merge(
+                silver,
+                batch.incoming,
+                known_at=batch.known_at,
+                run_id=run.run_id,
+                known_at_estimated=batch.known_at_estimated,
+            )
+        except MergeError as error:
+            summary.findings.setdefault(batch.source, []).append(
+                Finding("merge", "error", str(error))
+            )
+            summary.rejected.append(batch.source)
+            continue
+        silver = merged.table
+        summary.inserted += merged.inserted
+        summary.revised += merged.revised
+        summary.unchanged += merged.unchanged
+
+    write_silver(run.root, silver)
+    _write_catalog(run.root)
+    return silver, summary
+
+
+def post_merge_findings(silver: pl.DataFrame, today: date) -> list[Finding]:
+    current = latest(silver)
+    return spike_findings(current, since=today) + freshness_findings(current, today)
+
+
+def _write_catalog(root: Path) -> None:
+    """Store the series catalog as the Silver `series` table, only when it changed."""
+    path = root / SERIES_FILE
+    table = catalog.series_table()
+    if path.exists() and pl.read_parquet(path).equals(table):
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    table.write_parquet(tmp)
+    os.replace(tmp, path)
