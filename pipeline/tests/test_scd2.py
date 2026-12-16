@@ -114,6 +114,23 @@ def test_backfill_keeps_its_estimated_known_from_but_revisions_do_not():
     assert check_invariants(revised.table) == []
 
 
+def test_archived_releases_flag_inserts_and_revisions_as_estimated():
+    # Two archived releases, dated only to the month: both versions carry the estimate flag.
+    july, january = datetime(2016, 7, 1, tzinfo=UTC), datetime(2017, 1, 1, tzinfo=UTC)
+    first = merge(
+        empty_silver(), incoming(row(4.79)), known_at=july, run_id="r1", known_at_estimated=True
+    )
+    second = merge(
+        first.table, incoming(row(4.88)), known_at=january, run_id="r1", known_at_estimated=True
+    )
+
+    assert second.table["known_from"].to_list() == [july, january]
+    assert second.table["known_from_estimated"].to_list() == [True, True]
+
+    today = merge(second.table, incoming(row(4.9)), known_at=T0, run_id="r2")
+    assert latest(today.table)["known_from_estimated"].to_list() == [False]
+
+
 @pytest.mark.parametrize("known_at", [T0, T0 - timedelta(seconds=1)])
 def test_revision_cannot_start_at_or_before_the_version_it_closes(known_at):
     first = merge(empty_silver(), incoming(row(2.5)), known_at=T0, run_id="r1")

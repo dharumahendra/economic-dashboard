@@ -435,7 +435,7 @@ WHERE known_from <= :t AND (known_until IS NULL OR known_until > :t)
 | Uji | Contoh | Bila gagal |
 |---|---|---|
 | Skema (pandera) | Kolom wajib ada, tipe benar | Sumber ditolak, Bronze tetap disimpan |
-| Rentang nilai | Inflasi -10%–100%, harga > 0 | Baris ditandai; gagal bila > 1% baris |
+| Rentang nilai | Inflasi -10%–100% (seri World Bank s.d. 1.500% karena hiperinflasi 1966), harga > 0; batas per seri di `catalog.py` | Baris dibuang dengan peringatan; gagal bila > 1% baris |
 | Duplikat | Unik per `(series_id, period_start, known_from)` | Run gagal |
 | Kelengkapan | Jumlah kota/komoditas per hari tidak turun > 20% dari median 30 hari | Peringatan |
 | Freshness | Lihat NFR-15 | Status merah di `/pipeline` |
@@ -583,8 +583,8 @@ Laptop: Intel Arc (tanpa CUDA), RAM 16 GB → cukup untuk pipeline & model klasi
 | `DATABASE_URL` (role `web_reader`) | Vercel | Env Vercel |
 | `PIPELINE_DATABASE_URL` (role `pipeline_writer`) | GitHub Actions | GitHub Secrets |
 | `HF_TOKEN` (fine-grained, tulis hanya ke dataset lake) | Pipeline, inferensi | GitHub Secrets, `pipeline/.env` |
-| `HF_LAKE_REPO` (bukan secret, mis. `username/indonesia360-lake`) | Pipeline | GitHub Variables, `pipeline/.env` |
-| `BPS_API_KEY`, `EXCHANGERATE_API_KEY` | Pipeline | GitHub Secrets, `pipeline/.env` |
+| `HF_LAKE_REPO` (bukan secret, mis. `username/machine-indonesia`) | Pipeline | GitHub Variables, `pipeline/.env` |
+| `BPS_API_KEY`, `EXCHANGERATE_API_KEY` | Pipeline | GitHub Secrets (key ExchangeRate-API bernama `EXCHANGE_API_KEY`, dipetakan di `daily.yml`), `pipeline/.env` |
 
 `pipeline/.env` dibuat dari `pipeline/.env.example` dan dibaca lewat `uv run --env-file pipeline/.env ...`.
 | Token Kaggle | Laptop | File konfigurasi Kaggle di folder user |
@@ -665,12 +665,12 @@ Dipecah menjadi tiga tahap, masing-masing satu atau beberapa PR kecil (diputuska
 
 - [x] [1a] Inisialisasi uv workspace (`pipeline/`, `ml/`) + `python-ci.yml`
 - [x] [1a] Modul `lake/`: penyimpanan Bronze, merge SCD2, `as_of`, sinkronisasi dataset HF privat (+ unit test). Sinkronisasi diuji dengan hub tiruan; uji ke HF sungguhan lewat `hf_sync check` setelah `HF_TOKEN` ada
-- [ ] [1a] Port sumber yang sudah ada: S-01, S-02, S-03, S-04 (+ tes dengan respons rekaman)
-- [ ] [1a] `manual_overrides.yaml` menggantikan angka 2025 yang di-hardcode (B-03, S-11)
-- [ ] [1a] S-10 arsip berita
-- [ ] [1a] Kontrak pandera + uji kualitas §6.4
-- [ ] [1a] Aset Dagster + `daily.yml`
-- [ ] [1a] Ekspor ke tabel Neon yang sudah ada (§6.5)
+- [x] [1a] Port sumber yang sudah ada: S-01 (+ arsip rilis WDI untuk `as_of`), S-02, S-03, S-04 (+ tes dengan respons rekaman)
+- [x] [1a] `manual_overrides.yaml` menggantikan angka 2025 yang di-hardcode (B-03, S-11). Kosong: World Bank sudah merilis angka resmi 2025
+- [x] [1a] S-10 arsip berita (XML mentah di Bronze, judul di `silver/news`)
+- [x] [1a] Kontrak pandera + uji kualitas §6.4 (freshness & lonjakan baru dilaporkan di ringkasan run; tabel `DataQualityCheck` di SP-1c)
+- [x] [1a] Aset Dagster + `daily.yml`. Run pertama: dispatch manual dengan `backfill`
+- [x] [1a] Ekspor ke tabel Neon yang sudah ada (§6.5): diff, tanpa DELETE, ada mode `dry-run`
 - [ ] [1b] S-07/S-08 BI-Rate + siaran pers, S-09 JISDOR
 - [ ] [1c] S-05 IHK bulanan BPS (cari ID variabel)
 - [ ] [1c] S-06 PIHPS: impor arsip, **verifikasi** ≥ 50 sampel acak terhadap bi.go.id/hargapangan, tentukan metode ambil harian (cek ToS)
@@ -679,6 +679,18 @@ Dipecah menjadi tiga tahap, masing-masing satu atau beberapa PR kecil (diputuska
 - [ ] [1c] Halaman `/pipeline` (F-32) dan "Riwayat revisi" (F-20e)
 - [ ] [1c] Inflasi bulanan di `/economic` (F-18)
 - [ ] Nonaktifkan ingest TypeScript (`/api/cron/update`, `scripts/update-data.ts`) setelah pipeline stabil 7 hari
+
+Keputusan SP-1a (disetujui 14 Des 2026):
+- `series_id`: `wb.cpi.inflation`, `wb.gdp.current_usd`, `wb.gdp.real_growth`,
+  `bps.cpi.inflation.dec_yoy`, `fx.usd_idr`, `bps.unemployment.education.{1-6}` (`catalog.py`).
+- `manual_overrides.yaml` kosong; angka 2025 di web memakai rilis resmi World Bank.
+- `known_from` perkiraan: arsip WDI = tanggal 1 bulan rilis; histori Frankfurter dari Neon = awal
+  hari berikutnya (UTC). Baris ExchangeRate-API memakai waktu ambil asli.
+- Frankfurter hanya mengisi hari kerja setelah hari terakhir yang diketahui; lubang lama tidak
+  dicoba ulang.
+- Ekspor Neon: diff tanpa DELETE, tahun ≥ 1990, kurs dicocokkan per hari kalender, langsung
+  `apply` dari `daily.yml`.
+- Run harian menolak lake kosong; run pertama = dispatch manual dengan `backfill`.
 
 **DoD:** `daily.yml` sukses 7 hari berturut-turut; seluruh halaman membaca data dari pipeline; uji
 `as_of` lulus; Neon < 500 MB; `/pipeline` menampilkan status nyata.

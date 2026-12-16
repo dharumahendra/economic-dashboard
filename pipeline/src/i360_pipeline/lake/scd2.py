@@ -63,7 +63,8 @@ SELECT
     CASE WHEN action = 'insert' THEN coalesce(known_from, CAST($known_at AS TIMESTAMPTZ))
          ELSE CAST($known_at AS TIMESTAMPTZ) END,
     CAST(NULL AS TIMESTAMPTZ),
-    action = 'insert' AND known_from_estimated,
+    CASE WHEN action = 'insert' AND known_from IS NOT NULL THEN known_from_estimated
+         ELSE $known_at_estimated END,
     source, $run_id, raw_ref
 FROM decision
 WHERE action IN ('insert', 'revise')
@@ -93,12 +94,16 @@ def merge(
     known_at: datetime,
     run_id: str,
     tolerance: float = DEFAULT_TOLERANCE,
+    known_at_estimated: bool = False,
 ) -> MergeResult:
     """Merge one batch of observations into Silver.
 
     `known_at` is when this batch became known (normally the Bronze fetch time). Using a value
     taken from the data rather than the wall clock keeps the merge deterministic, so replaying the
     same Bronze files rebuilds the same Silver.
+
+    Set `known_at_estimated` when `known_at` itself is an estimate, such as the month of an
+    archived release: every version that starts at `known_at` is then flagged as estimated.
     """
     require_utc(known_at, "known_at")
     if not run_id:
@@ -121,6 +126,7 @@ def merge(
         "tolerance": tolerance,
         "known_at": known_at,
         "run_id": run_id,
+        "known_at_estimated": known_at_estimated,
     }
     with duckdb.connect() as con:
         con.execute("SET TimeZone = 'UTC'")
@@ -142,7 +148,8 @@ def merge(
         counts = dict(
             con.execute("SELECT action, count(*) FROM decision GROUP BY action").fetchall()
         )
-        result = con.sql(_RESULT_SQL, params={k: params[k] for k in ("known_at", "run_id")}).pl()
+        result_params = {k: params[k] for k in ("known_at", "run_id", "known_at_estimated")}
+        result = con.sql(_RESULT_SQL, params=result_params).pl()
 
     table = to_silver(result).sort(SORT_ORDER)
     return MergeResult(
