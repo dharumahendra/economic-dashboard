@@ -50,11 +50,13 @@ class Http:
         headers: Mapping[str, str] | None = None,
         data: bytes | None = None,
         pause: float | None = None,
+        timeout: float | None = None,
     ) -> bytes:
         """GET `url` and return the body. `label` names the request in errors instead of the URL.
 
         With `data` (an encoded form) the request is a POST; only use it for forms that read data,
-        because it is retried like a GET. `pause` overrides the pacing for a slower source.
+        because it is retried like a GET. `pause` overrides the pacing and
+        `timeout` the waiting time, for a slower source.
         """
         request = urllib.request.Request(
             url, data=data, headers={"User-Agent": USER_AGENT, "Accept": "*/*", **(headers or {})}
@@ -65,7 +67,7 @@ class Http:
                 self.sleep(self.backoff[attempt - 1])
             self._wait_turn(self.pause if pause is None else pause)
             try:
-                return self.opener(request, self.timeout)
+                return self.opener(request, self.timeout if timeout is None else timeout)
             except urllib.error.HTTPError as error:
                 failure = f"HTTP {error.code}"
                 if error.code not in RETRY_STATUS:

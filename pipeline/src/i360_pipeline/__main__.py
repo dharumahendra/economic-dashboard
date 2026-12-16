@@ -57,6 +57,7 @@ def report(result: Any) -> tuple[list[str], bool]:
         for event in result.all_events:
             if event.is_step_failure:
                 error = event.step_failure_data.error
+                error = error.cause or error  # Dagster wraps the exception of the step
                 lines.append(f"- **failed** `{event.step_key}`: {error.message.strip()[:300]}")
 
     backfill: MergeSummary | None = _output(result, "backfill")

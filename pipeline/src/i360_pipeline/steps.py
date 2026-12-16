@@ -77,8 +77,9 @@ class Run:
         ext: str,
         data: bytes | None = None,
         pause: float | None = None,
+        timeout: float | None = None,
     ) -> tuple[bytes, BronzeFile]:
-        payload = self.http.get(url, label=label, data=data, pause=pause)
+        payload = self.http.get(url, label=label, data=data, pause=pause, timeout=timeout)
         return payload, self.store(bronze_source, payload, ext=ext)
 
     def store(self, bronze_source: str, payload: bytes, *, ext: str) -> BronzeFile:
@@ -128,17 +129,27 @@ def ingest_worldbank_archive(run: Run) -> SourceResult:
         payload, _ = run.fetch(
             "worldbank", worldbank.versions_url(), label="worldbank versions", ext="json"
         )
-        for version in worldbank.parse_versions(payload):
-            known_at = worldbank.version_date(version)
-            for indicator in worldbank.INDICATORS:
-                payload, ref = run.fetch(
-                    "worldbank",
-                    worldbank.archive_url(indicator, version),
-                    label=f"worldbank archive {indicator} {version}",
-                    ext="json",
+        versions = worldbank.parse_versions(payload)
+        releases: dict[str, list[pl.DataFrame]] = {version: [] for version in versions}
+        for indicator in worldbank.INDICATORS:
+            payload, ref = run.fetch(
+                "worldbank",
+                worldbank.archive_url(indicator),
+                label=f"worldbank archive {indicator}",
+                ext="json",
+                timeout=worldbank.ARCHIVE_TIMEOUT,
+            )
+            archive = worldbank.parse_archive(payload, ref.ref)
+            if set(archive) != set(versions):
+                raise ParseError(
+                    f"worldbank archive {indicator}: {len(archive)} releases, "
+                    f"expected {len(versions)}"
                 )
-                rows = worldbank.parse_archive(payload, ref.ref, version)
-                result.batches.append(Batch(worldbank.SOURCE, rows, known_at, True))
+            for version, rows in archive.items():
+                releases[version].append(rows)
+        for version, parts in releases.items():
+            known_at = worldbank.version_date(version)
+            result.batches.append(Batch(worldbank.SOURCE, pl.concat(parts), known_at, True))
 
     return _guard("worldbank_archive", body)
 

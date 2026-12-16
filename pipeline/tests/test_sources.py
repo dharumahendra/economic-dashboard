@@ -54,20 +54,36 @@ def test_worldbank_archive_versions_are_sorted_month_ids():
 def test_worldbank_archive_release_parses_its_own_vintage():
     payload = fixture("worldbank_archive_201607_NY.GDP.MKTP.KD.ZG.json")
 
-    rows = worldbank.parse_archive(payload, REF, "201607")
+    releases = worldbank.parse_archive(payload, REF)
+    rows = releases["201607"]
 
+    assert list(releases) == ["201607"]
     assert set(rows["series_id"]) == {"wb.gdp.real_growth"}
     assert rows["period_start"].max() == date(2015, 1, 1)  # the July 2016 release ends at 2015
     assert rows.filter(rows["period_start"] == date(1961, 1, 1))["value"].to_list() == [
         pytest.approx(6.10491536970619)
     ]
-    with pytest.raises(ParseError, match="version"):
-        worldbank.parse_archive(payload, REF, "201610")
 
 
-def test_worldbank_archive_without_the_series_is_empty():
-    payload = json.dumps([{"message": [{"id": "175", "key": "No data"}]}]).encode()
-    assert worldbank.parse_archive(payload, REF, "198904").height == 0
+def test_worldbank_archive_release_without_values_is_empty():
+    doc = json.loads(fixture("worldbank_archive_201607_NY.GDP.MKTP.KD.ZG.json"))
+    for record in doc["source"]["data"]:
+        record["value"] = None
+    releases = worldbank.parse_archive(json.dumps(doc).encode(), REF)
+    assert releases["201607"].height == 0
+
+
+def test_worldbank_archive_that_is_cut_short_or_an_error_is_refused():
+    doc = json.loads(fixture("worldbank_archive_201607_NY.GDP.MKTP.KD.ZG.json"))
+    doc["source"]["data"].pop()
+    with pytest.raises(ParseError, match="records"):
+        worldbank.parse_archive(json.dumps(doc).encode(), REF)
+    with pytest.raises(ParseError, match="API error 175"):
+        worldbank.parse_archive(
+            json.dumps([{"message": [{"id": "175", "key": "No data"}]}]).encode(), REF
+        )
+    with pytest.raises(ParseError, match="not JSON"):  # the API sends some errors as XML
+        worldbank.parse_archive(b'<?xml version="1.0"?><wb:error/>', REF)
 
 
 # --- FX ------------------------------------------------------------------------------------------

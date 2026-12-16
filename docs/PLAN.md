@@ -691,6 +691,9 @@ Keputusan SP-1a (disetujui 14 Des 2026):
 - Ekspor Neon: diff tanpa DELETE, tahun ≥ 1990, kurs dicocokkan per hari kalender, langsung
   `apply` dari `daily.yml`.
 - Run harian menolak lake kosong; run pertama = dispatch manual dengan `backfill`.
+- Backfill bersifat semua atau tidak sama sekali: satu sumber gagal → tidak ada yang disimpan, karena
+  lake yang terisi sebagian tidak bisa di-backfill lagi. Arsip WDI diambil per indikator untuk semua
+  rilis sekaligus (`version/all`); permintaan per rilis sering macet (run 16 Des 2026 dibatalkan).
 
 Desain SP-1b (disetujui 16 Des 2026):
 - **Seri:** `bi.policy_rate` (frekuensi `event`: berlaku sampai keputusan berikutnya) dan `fx.jisdor`

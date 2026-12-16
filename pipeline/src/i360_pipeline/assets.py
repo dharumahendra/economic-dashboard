@@ -90,7 +90,11 @@ def lake(config: PipelineConfig) -> Lake:
 
 @dg.asset
 def backfill(lake: Lake) -> MergeSummary | None:
-    """History import, run once on an empty lake: WDI archive, Neon USD/IDR, all BPS years."""
+    """History import, run once on an empty lake: WDI archive, Neon USD/IDR, all BPS years.
+
+    All or nothing: if one source fails, the run stops before anything is pushed. A lake with part
+    of the history would no longer be empty, so the missing part could never be imported (DB-2).
+    """
     run = lake.run
     empty = read_silver(run.root).height == 0
     if not lake.config.backfill:
@@ -106,6 +110,14 @@ def backfill(lake: Lake) -> MergeSummary | None:
         ingest_bps(run, range(FIRST_YEAR, run.clock().year + 1)),
     ]
     _, summary = merge_results(run, results)
+    failed = [
+        f"{name}: {finding.detail}"
+        for name, findings in summary.findings.items()
+        for finding in findings
+        if finding.is_error
+    ]
+    if failed or summary.rejected:
+        raise PipelineError(f"backfill incomplete, nothing is stored ({'; '.join(failed)})")
     return summary
 
 
