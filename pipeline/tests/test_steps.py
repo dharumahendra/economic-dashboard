@@ -30,7 +30,6 @@ from lake_factories import incoming, row
 
 FIXTURES = Path(__file__).parent / "fixtures"
 NOW = datetime(2026, 12, 14, 12, 0, tzinfo=UTC)
-NO_DATA = json.dumps([{"message": [{"id": "175", "key": "No data"}]}]).encode()
 SETTINGS = Settings("someone/machine-indonesia", "bps-key", "erapi-key", None)
 
 
@@ -50,14 +49,26 @@ def wb_current(indicator: str) -> bytes:
     return json.dumps([{"page": 1, "pages": 1}, [record]]).encode()
 
 
-def archive(version: str, bump: float = 0.0) -> bytes:
-    doc = json.loads(fixture("worldbank_archive_201607_NY.GDP.MKTP.KD.ZG.json"))
-    for rec in doc["source"]["data"]:
-        for var in rec["variable"]:
-            if var["concept"] == "Version":
-                var["id"] = version
-        if rec["value"] is not None:
-            rec["value"] += bump
+def archive(indicator: str, versions: dict[str, float]) -> bytes:
+    """Every release of one indicator: the recorded July 2016 one, shifted by `versions[id]`.
+
+    Only real GDP growth has values; the other indicators are listed without any.
+    """
+    records = []
+    for version, bump in versions.items():
+        doc = json.loads(fixture("worldbank_archive_201607_NY.GDP.MKTP.KD.ZG.json"))
+        for rec in doc["source"]["data"]:
+            for var in rec["variable"]:
+                if var["concept"] == "Version":
+                    var["id"] = version
+                if var["concept"] == "Series":
+                    var["id"] = indicator
+            if indicator != "NY.GDP.MKTP.KD.ZG":
+                rec["value"] = None
+            elif rec["value"] is not None:
+                rec["value"] += bump
+        records += doc["source"]["data"]
+    doc["source"]["data"], doc["total"] = records, len(records)
     return json.dumps(doc).encode()
 
 
@@ -67,6 +78,7 @@ class FakeNet:
     def __init__(self, fail: str | None = None):
         self.fail = fail
         self.urls: list[str] = []
+        self.archive_versions = {"201607": 0.0, "201610": 0.5}
 
     def __call__(self, request, timeout):
         url = request.full_url
@@ -79,9 +91,9 @@ class FakeNet:
                 {"source": [{"concept": [{"id": "version", "variable": versions}]}]}
             ).encode()
         if "/sources/57/" in url:
-            if "NY.GDP.MKTP.KD.ZG" not in url:
-                return NO_DATA
-            return archive("201607") if "/version/201607/" in url else archive("201610", 0.5)
+            assert "/version/all/" in url
+            indicator = url.split("/series/")[1].split("/")[0]
+            return archive(indicator, self.archive_versions)
         if "worldbank.org" in url:
             return wb_current(url.split("/indicator/")[1].split("?")[0])
         if "exchangerate-api.com" in url:
@@ -199,6 +211,14 @@ def test_backfill_replays_archived_releases_for_as_of(tmp_path):
 
     fx_row = latest(silver).filter(pl.col("series_id") == "fx.usd_idr").row(0, named=True)
     assert (fx_row["source"], fx_row["known_from_estimated"]) == ("frankfurter", True)
+
+
+def test_an_archive_that_lacks_a_listed_release_is_refused(tmp_path):
+    net = FakeNet()
+    net.archive_versions = {"201607": 0.0}
+    result = ingest_worldbank_archive(make_run(tmp_path, net))
+    assert "1 releases, expected 2" in result.error
+    assert result.batches == []
 
 
 def test_news_is_archived_once_per_headline(tmp_path):

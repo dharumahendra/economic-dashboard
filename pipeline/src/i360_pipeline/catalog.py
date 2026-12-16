@@ -13,6 +13,7 @@ import polars as pl
 LICENSE_WORLD_BANK = "CC BY 4.0 (World Bank Open Data)"
 LICENSE_BPS = "BPS: wajib mencantumkan BPS sebagai sumber"
 LICENSE_ERAPI = "ExchangeRate-API terms (free plan, attribution)"
+LICENSE_BI = "© Bank Indonesia; cantumkan Bank Indonesia sebagai sumber"
 LICENSE_ECB = "ECB reference rates via Frankfurter (free reuse, cite ECB)"
 
 
@@ -21,7 +22,7 @@ class Series:
     series_id: str
     name: str
     unit: str
-    frequency: str  # annual | daily
+    frequency: str  # annual | daily | event (holds until the next one)
     sources: tuple[str, ...]  # Silver `source` values allowed to write this series
     license: str
     description: str
@@ -103,6 +104,31 @@ SERIES: tuple[Series, ...] = (
         "yang tidak ada dari ExchangeRate-API (keputusan 14 Des 2026).",
         1_000.0,
         100_000.0,
+    ),
+    Series(
+        "fx.jisdor",
+        "Kurs referensi JISDOR",
+        "IDR per USD",
+        "daily",
+        ("bi",),
+        LICENSE_BI,
+        "Jakarta Interbank Spot Dollar Rate dari Bank Indonesia, hari kerja sejak 20 Mei 2013. "
+        "Dipisah dari fx.usd_idr karena definisinya berbeda (keputusan 16 Des 2026).",
+        1_000.0,
+        100_000.0,
+    ),
+    Series(
+        "bi.policy_rate",
+        "BI-Rate",
+        "%",
+        "event",
+        ("bi",),
+        LICENSE_BI,
+        "Suku bunga kebijakan per keputusan RDG, berlaku sampai keputusan berikutnya. Sebelum "
+        "Desember 2023 bernama BI 7-Day Reverse Repo Rate. April-Juli 2016: suku bunga "
+        "kebijakan resminya masih BI Rate tenor 12 bulan, yang tidak ada di seri ini.",
+        0.0,
+        25.0,
     ),
     *(
         Series(

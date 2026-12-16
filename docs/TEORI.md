@@ -215,6 +215,9 @@ ASOF JOIN obs_t o ON o.series_id = g.series_id AND g.issue_date >= o.period_end;
 ```
 - Langkah 1 mencegah memakai **angka revisi** yang belum diketahui; langkah 2 mencegah memakai
   **periode** yang belum terjadi. Keduanya diperlukan agar bebas look-ahead (NFR-12).
+- **Seri kejadian** (mis. BI-Rate, satu baris per keputusan RDG) adalah fungsi tangga: nilainya
+  berlaku sampai keputusan berikutnya. ASOF JOIN mengisi hari di antaranya dengan keputusan terakhir
+  yang sudah diketahui; interpolasi linear tidak boleh dipakai karena memakai keputusan masa depan.
 
 ### DB-4 · Window function untuk fitur
 ```sql

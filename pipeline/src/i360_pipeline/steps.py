@@ -34,7 +34,8 @@ from i360_pipeline.lake import (
     write_silver,
 )
 from i360_pipeline.lake.schema import MANUAL_SOURCE
-from i360_pipeline.sources import ParseError, bps, fx, manual, news, worldbank
+from i360_pipeline.sources import ParseError, bi, bi_press, bps, fx, manual, news, worldbank
+from i360_pipeline.sources.aspnet import Page, date_filter_form
 
 SERIES_FILE = Path("silver", "series", "data.parquet")
 
@@ -68,9 +69,17 @@ class Run:
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)
 
     def fetch(
-        self, bronze_source: str, url: str, *, label: str, ext: str
+        self,
+        bronze_source: str,
+        url: str,
+        *,
+        label: str,
+        ext: str,
+        data: bytes | None = None,
+        pause: float | None = None,
+        timeout: float | None = None,
     ) -> tuple[bytes, BronzeFile]:
-        payload = self.http.get(url, label=label)
+        payload = self.http.get(url, label=label, data=data, pause=pause, timeout=timeout)
         return payload, self.store(bronze_source, payload, ext=ext)
 
     def store(self, bronze_source: str, payload: bytes, *, ext: str) -> BronzeFile:
@@ -120,17 +129,27 @@ def ingest_worldbank_archive(run: Run) -> SourceResult:
         payload, _ = run.fetch(
             "worldbank", worldbank.versions_url(), label="worldbank versions", ext="json"
         )
-        for version in worldbank.parse_versions(payload):
-            known_at = worldbank.version_date(version)
-            for indicator in worldbank.INDICATORS:
-                payload, ref = run.fetch(
-                    "worldbank",
-                    worldbank.archive_url(indicator, version),
-                    label=f"worldbank archive {indicator} {version}",
-                    ext="json",
+        versions = worldbank.parse_versions(payload)
+        releases: dict[str, list[pl.DataFrame]] = {version: [] for version in versions}
+        for indicator in worldbank.INDICATORS:
+            payload, ref = run.fetch(
+                "worldbank",
+                worldbank.archive_url(indicator),
+                label=f"worldbank archive {indicator}",
+                ext="json",
+                timeout=worldbank.ARCHIVE_TIMEOUT,
+            )
+            archive = worldbank.parse_archive(payload, ref.ref)
+            if set(archive) != set(versions):
+                raise ParseError(
+                    f"worldbank archive {indicator}: {len(archive)} releases, "
+                    f"expected {len(versions)}"
                 )
-                rows = worldbank.parse_archive(payload, ref.ref, version)
-                result.batches.append(Batch(worldbank.SOURCE, rows, known_at, True))
+            for version, rows in archive.items():
+                releases[version].append(rows)
+        for version, parts in releases.items():
+            known_at = worldbank.version_date(version)
+            result.batches.append(Batch(worldbank.SOURCE, pl.concat(parts), known_at, True))
 
     return _guard("worldbank_archive", body)
 
@@ -223,6 +242,35 @@ def ingest_bps(run: Run, years: Iterable[int]) -> SourceResult:
     return _guard("bps", body)
 
 
+def ingest_bi(run: Run, table: bi.Table) -> SourceResult:
+    """The newest rows of a BI statistic, plus its export when Silver ends before those rows."""
+
+    def body(result: SourceResult) -> None:
+        payload, ref = run.fetch(
+            table.bronze, table.url, label=f"{table.bronze} page", ext="html", pause=bi.PAUSE
+        )
+        page = Page(payload)
+        rows = bi.parse_page(page, table, ref.ref, ref.fetched_at)
+        result.batches.append(Batch(bi.SOURCE, rows, ref.fetched_at))
+
+        newest = bi.newest_day(latest(read_silver(run.root)), table)
+        if newest is not None and newest >= rows.get_column("period_start").min():
+            return
+        start = newest or table.first_day
+        payload, ref = run.fetch(
+            table.bronze,
+            table.url,
+            label=f"{table.bronze} export",
+            ext="xlsx",
+            data=date_filter_form(page, start, run.clock().date(), export=True),
+            pause=bi.PAUSE,
+        )
+        rows = bi.parse_export(payload, table, ref.ref, ref.fetched_at)
+        result.batches.append(Batch(bi.SOURCE, rows, ref.fetched_at))
+
+    return _guard(table.bronze, body)
+
+
 def ingest_manual(run: Run, path: Path = manual.DEFAULT_PATH) -> SourceResult:
     def body(result: SourceResult) -> None:
         payload = path.read_bytes()
@@ -258,6 +306,68 @@ def ingest_news(run: Run) -> NewsResult:
         table, added = news.append_news(table, items)
         result.added += added
     news.write_news(run.root, table)
+    return result
+
+
+@dataclass
+class PressResult:
+    added: int = 0
+    missing: int = 0  # decisions still without a stored text
+    errors: list[str] = field(default_factory=list)
+
+
+def ingest_press(run: Run, limit: int = bi_press.MAX_PER_RUN) -> PressResult:
+    """Fetch the press release of every decision in Silver that has no stored text yet.
+
+    At most `limit` per run, newest first. When nothing is missing, BI is not contacted at all.
+    """
+    result = PressResult()
+    decisions = bi.days(latest(read_silver(run.root)), bi.POLICY_RATE)
+    table = bi_press.read_press(run.root)
+    todo = bi_press.missing_releases(decisions, table)
+    result.missing = len(todo)
+    if not todo:
+        return result
+
+    try:
+        url = bi.POLICY_RATE.url
+        page = Page(run.http.get(url, label="bi_press index", pause=bi.PAUSE))
+        links = bi.parse_press_links(page)
+        for day in todo[:limit]:
+            if day in links:
+                continue
+            window = bi_press.search_window(decisions, day)
+            form = date_filter_form(page, *window, export=False)
+            found = run.http.get(url, label="bi_press search", data=form, pause=bi.PAUSE)
+            links |= bi.parse_press_links(Page(found))
+    except (FetchError, ParseError) as error:
+        result.errors.append(f"index: {type(error).__name__}: {error}")
+        return result
+
+    for day in todo[:limit]:
+        if day not in links:
+            result.errors.append(f"{day}: no press release link")
+            continue
+        try:
+            payload, ref = run.fetch(
+                bi_press.BRONZE, links[day], label=f"bi_press {day}", ext="html", pause=bi.PAUSE
+            )
+            row = bi_press.parse_release(
+                payload,
+                decision_date=day,
+                url=links[day],
+                raw_ref=ref.ref,
+                fetched_at=ref.fetched_at,
+            )
+        except (FetchError, ParseError, OSError) as error:
+            result.errors.append(f"{day}: {type(error).__name__}: {error}")
+            if sum("FetchError" in e for e in result.errors) >= 3:
+                break  # the site is down or refusing: stop asking, the next run continues
+            continue
+        table = pl.concat([table, row])
+        result.added += 1
+    bi_press.write_press(run.root, table)
+    result.missing -= result.added
     return result
 
 

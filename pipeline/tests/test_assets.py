@@ -7,7 +7,7 @@ import pytest
 
 from i360_pipeline import assets
 from i360_pipeline.lake import empty_silver, merge, write_silver
-from i360_pipeline.steps import Run, Settings
+from i360_pipeline.steps import Batch, Run, Settings, SourceResult
 from lake_factories import T0, incoming, row
 
 
@@ -21,10 +21,13 @@ def test_asset_graph_matches_the_daily_flow():
     def upstream(name: str) -> set[str]:
         return {k.to_user_string() for k in graph.get(dg.AssetKey(name)).parent_keys}
 
-    for source in ("worldbank", "fx", "bps", "manual", "news"):
+    for source in ("worldbank", "fx", "bps", "bi_rate", "jisdor", "manual", "news"):
         assert upstream(source) == {"lake", "backfill"}
-    assert upstream("silver") == {"lake", "worldbank", "fx", "bps", "manual"}
-    assert upstream("lake_commit") == {"lake", "silver", "news"}
+    assert upstream("silver") == {
+        *("lake", "worldbank", "fx", "bps", "bi_rate", "jisdor", "manual")
+    }
+    assert upstream("press_releases") == {"lake", "silver"}
+    assert upstream("lake_commit") == {"lake", "silver", "news", "press_releases"}
     assert upstream("neon_export") == {"lake", "silver", "lake_commit"}
 
 
@@ -44,6 +47,21 @@ def test_backfill_refuses_a_lake_that_has_data(tmp_path):
 
     assert assets.backfill(lake_handle(tmp_path, backfill=False)) is None
     with pytest.raises(assets.PipelineError, match="empty lake"):
+        assets.backfill(lake_handle(tmp_path, backfill=True))
+
+
+def test_backfill_stores_nothing_when_one_source_fails(tmp_path, monkeypatch):
+    good = SourceResult("bps", [Batch("worldbank", incoming(row(1.0)), T0)])
+    monkeypatch.setattr(assets, "_read_neon_fx", lambda settings: [])
+    monkeypatch.setattr(assets, "ingest_fx_legacy", lambda run, rows: SourceResult("fx_legacy"))
+    monkeypatch.setattr(assets, "ingest_bps", lambda run, years: good)
+    monkeypatch.setattr(
+        assets,
+        "ingest_worldbank_archive",
+        lambda run: SourceResult("worldbank_archive", error="FetchError: TimeoutError"),
+    )
+    # Raising skips every later asset, `lake_commit` included, so the dataset stays empty.
+    with pytest.raises(assets.PipelineError, match=r"nothing is stored .*TimeoutError"):
         assets.backfill(lake_handle(tmp_path, backfill=True))
 
 

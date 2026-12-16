@@ -10,7 +10,6 @@ The feed's terms allow personal, non-commercial use; the project uses it on that
 
 from __future__ import annotations
 
-import os
 import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
@@ -19,6 +18,7 @@ from urllib.parse import quote
 
 import polars as pl
 
+from i360_pipeline.lake.append_only import read_table, write_table
 from i360_pipeline.lake.schema import UTC_TS
 from i360_pipeline.sources import ParseError
 
@@ -99,26 +99,12 @@ def append_news(current: pl.DataFrame, incoming: pl.DataFrame) -> tuple[pl.DataF
 
 
 def read_news(root: Path) -> pl.DataFrame:
-    path = root / NEWS_FILE
-    if not path.exists():
-        return pl.DataFrame(schema=NEWS_SCHEMA)
-    return pl.read_parquet(path).cast(dict(NEWS_SCHEMA))
+    return read_table(root / NEWS_FILE, NEWS_SCHEMA)
 
 
 def write_news(root: Path, table: pl.DataFrame) -> bool:
     """Store the news table if it changed. Refuses to drop or change a stored headline."""
-    old = read_news(root)
-    kept = old.join(table, on=list(NEWS_SCHEMA.names()), how="anti", nulls_equal=True)
-    if kept.height:
-        raise ValueError(f"refusing to write news: {kept.height} stored headlines would change")
-    if old.height == table.height:
-        return False
-    path = root / NEWS_FILE
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
-    table.write_parquet(tmp, statistics=True)
-    os.replace(tmp, path)
-    return True
+    return write_table(root / NEWS_FILE, NEWS_SCHEMA, table, "news")
 
 
 def _strip_publisher(title: str, publisher: str) -> str:
