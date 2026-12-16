@@ -42,16 +42,28 @@ class Http:
     clock: Callable[[], float] = time.monotonic
     _last: float | None = field(default=None, init=False, repr=False)
 
-    def get(self, url: str, *, label: str, headers: Mapping[str, str] | None = None) -> bytes:
-        """GET `url` and return the body. `label` names the request in errors instead of the URL."""
+    def get(
+        self,
+        url: str,
+        *,
+        label: str,
+        headers: Mapping[str, str] | None = None,
+        data: bytes | None = None,
+        pause: float | None = None,
+    ) -> bytes:
+        """GET `url` and return the body. `label` names the request in errors instead of the URL.
+
+        With `data` (an encoded form) the request is a POST; only use it for forms that read data,
+        because it is retried like a GET. `pause` overrides the pacing for a slower source.
+        """
         request = urllib.request.Request(
-            url, headers={"User-Agent": USER_AGENT, "Accept": "*/*", **(headers or {})}
+            url, data=data, headers={"User-Agent": USER_AGENT, "Accept": "*/*", **(headers or {})}
         )
         failure = "no attempt"
         for attempt in range(len(self.backoff) + 1):
             if attempt:
                 self.sleep(self.backoff[attempt - 1])
-            self._wait_turn()
+            self._wait_turn(self.pause if pause is None else pause)
             try:
                 return self.opener(request, self.timeout)
             except urllib.error.HTTPError as error:
@@ -64,8 +76,8 @@ class Http:
                 self._last = self.clock()
         raise FetchError(f"{label}: {failure}")
 
-    def _wait_turn(self) -> None:
+    def _wait_turn(self, pause: float) -> None:
         if self._last is not None:
-            remaining = self.pause - (self.clock() - self._last)
+            remaining = pause - (self.clock() - self._last)
             if remaining > 0:
                 self.sleep(remaining)

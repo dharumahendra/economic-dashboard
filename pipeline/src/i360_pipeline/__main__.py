@@ -14,7 +14,7 @@ from typing import Any
 import dagster as dg
 
 from i360_pipeline.assets import ASSETS, SilverOutcome
-from i360_pipeline.steps import MergeSummary, NewsResult
+from i360_pipeline.steps import MergeSummary, NewsResult, PressResult
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -74,6 +74,11 @@ def report(result: Any) -> tuple[list[str], bool]:
     if news is not None:
         lines.append(f"- news: +{news.added} headlines")
         lines += [f"- warning `news`: {e}" for e in news.errors]
+
+    press: PressResult | None = _output(result, "press_releases")
+    if press is not None:
+        lines.append(f"- press releases: +{press.added}, {press.missing} still missing")
+        lines += [f"- warning `press`: {e}" for e in press.errors]
 
     commit = _output(result, "lake_commit")
     if commit:
