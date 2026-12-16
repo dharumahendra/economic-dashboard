@@ -375,9 +375,9 @@ economic-dashboard/
 | S-04 | BPS WebAPI | Pengangguran per pendidikan (var 1179) | Tahunan | API (key) | ✅ dipindah |
 | S-05 | BPS WebAPI | **IHK/inflasi bulanan per kota & kelompok pengeluaran** | Bulanan | API (key) | ⬜ ID variabel dicari di SP-1 |
 | S-06 | BI PIHPS | Harga pangan per kota & komoditas | Harian | Backfill dari arsip Parquet pihak ketiga + pengambilan harian | ⬜ arsip wajib diverifikasi; metode harian & ToS dicek di SP-1 |
-| S-07 | BI | Histori BI-Rate + tautan siaran pers | Per RDG | Halaman histori | ⬜ cek ToS, rate-limit sopan |
-| S-08 | BI | Teks siaran pers RDG | Per RDG | HTML → teks | ⬜ simpan HTML mentah di Bronze |
-| S-09 | BI | JISDOR | Harian | Halaman/unduhan BI | ⬜ |
+| S-07 | BI | Histori BI-Rate + tautan siaran pers | Per RDG | Halaman BI-Rate; histori lewat tombol "Unduh" (Excel) | ✅ `bi.policy_rate`, 131 keputusan sejak 21 Apr 2016. robots.txt mengizinkan; jeda 2 detik |
+| S-08 | BI | Teks siaran pers RDG | Per RDG | HTML → teks | ✅ `silver/press_releases`, HTML mentah di Bronze. © Bank Indonesia: teks hanya di lake privat, situs hanya menampilkan skor, kutipan pendek, dan tautan (diputuskan 16 Des 2026) |
+| S-09 | BI | JISDOR | Harian | Halaman JISDOR; histori lewat tombol "Unduh" (Excel) | ✅ `fx.jisdor` sejak 20 Mei 2013, terpisah dari `fx.usd_idr` (diputuskan 16 Des 2026) |
 | S-10 | Google News | Judul berita per topik | Harian | RSS | 🟡 dipakai tapi belum diarsipkan. Feed hanya mengizinkan pemakaian pribadi non-komersial; tetap dipakai karena proyek non-komersial (diputuskan 14 Des 2026) |
 | S-11 | Manual | Angka sementara sebelum rilis resmi | Ad hoc | `manual_overrides.yaml` | 🟡 sekarang hardcode di TS. Tiap angka mencatat dokumen sumber dan tanggal rilis; inflasi BI/BPS (Des ke Des) dan World Bank (rata-rata tahunan) dibedakan |
 | S-12 | Google Trends | Minat pencarian | Mingguan | **[REVIEW]** belum ada API gratis yang stabil | ⬜ opsional |
@@ -671,7 +671,7 @@ Dipecah menjadi tiga tahap, masing-masing satu atau beberapa PR kecil (diputuska
 - [x] [1a] Kontrak pandera + uji kualitas §6.4 (freshness & lonjakan baru dilaporkan di ringkasan run; tabel `DataQualityCheck` di SP-1c)
 - [x] [1a] Aset Dagster + `daily.yml`. Run pertama: dispatch manual dengan `backfill`
 - [x] [1a] Ekspor ke tabel Neon yang sudah ada (§6.5): diff, tanpa DELETE, ada mode `dry-run`
-- [ ] [1b] S-07/S-08 BI-Rate + siaran pers, S-09 JISDOR
+- [x] [1b] S-07/S-08 BI-Rate + siaran pers, S-09 JISDOR. Diuji ke bi.go.id 16 Des 2026; siaran pers lama masuk bertahap, 40 per run
 - [ ] [1c] S-05 IHK bulanan BPS (cari ID variabel)
 - [ ] [1c] S-06 PIHPS: impor arsip, **verifikasi** ≥ 50 sampel acak terhadap bi.go.id/hargapangan, tentukan metode ambil harian (cek ToS)
 - [ ] [1c] Proyek dbt Silver → Gold
@@ -691,6 +691,23 @@ Keputusan SP-1a (disetujui 14 Des 2026):
 - Ekspor Neon: diff tanpa DELETE, tahun ≥ 1990, kurs dicocokkan per hari kalender, langsung
   `apply` dari `daily.yml`.
 - Run harian menolak lake kosong; run pertama = dispatch manual dengan `backfill`.
+
+Desain SP-1b (disetujui 16 Des 2026):
+- **Seri:** `bi.policy_rate` (frekuensi `event`: berlaku sampai keputusan berikutnya) dan `fx.jisdor`
+  (harian). JISDOR dipisah dari `fx.usd_idr` karena definisinya berbeda: kurs dari transaksi spot
+  antarbank, calon target SP-3.
+- **Ambil data:** tiap run membaca satu halaman per seri (10 baris terbaru). Histori diambil lewat
+  tombol "Unduh" hanya bila Silver kosong atau berakhir sebelum baris tertua di halaman, jadi lubang
+  data tertutup sendiri tanpa flag `backfill`.
+- **`known_from`:** baris yang dibaca pada harinya memakai waktu ambil asli; baris lama memakai awal
+  hari UTC berikutnya dan ditandai perkiraan (sedikit terlambat, tidak pernah terlalu awal).
+- **Siaran pers:** satu teks per keputusan, hanya ditambah, maksimal 40 per run dari yang terbaru.
+  Bila semua teks sudah ada, halaman siaran pers tidak diakses.
+- **Batasan:** April–Juli 2016 berisi BI 7-Day Reverse Repo Rate, padahal suku bunga kebijakan
+  resminya masih BI Rate 12 bulan. SP-6 harus memperlakukan empat RDG itu secara khusus.
+- **Dasar teori:** DB-1 & DB-2 (versi bitemporal, satu transaksi), DB-3 (`as_of` + ASOF JOIN untuk
+  seri kejadian), DE-2 (run ulang tidak mengubah apa pun), DE-3 (kegagalan satu sumber terisolasi),
+  DE-4 (kontrak, rentang, freshness 50 hari untuk RDG), DE-6 (`raw_ref` ke Bronze).
 
 **DoD:** `daily.yml` sukses 7 hari berturut-turut; seluruh halaman membaca data dari pipeline; uji
 `as_of` lulus; Neon < 500 MB; `/pipeline` menampilkan status nyata.
