@@ -67,3 +67,18 @@ def test_requests_are_spaced_by_the_pause():
     client.get("https://a.example/2", label="b")
 
     assert sleeps == [pytest.approx(0.4)]
+
+
+def test_form_data_is_posted_and_a_source_can_ask_for_a_longer_pause():
+    seen, sleeps, now = [], [], [100.0]
+
+    def opener(request, timeout):
+        seen.append((request.get_method(), request.data))
+        return b"ok"
+
+    client = Http(opener=opener, sleep=sleeps.append, pause=0.5, clock=lambda: now[0])
+    client.get(SECRET_URL, label="page")
+    client.get(SECRET_URL, label="form", data=b"a=1", pause=2.0)
+
+    assert seen == [("GET", None), ("POST", b"a=1")]
+    assert sleeps == [2.0]

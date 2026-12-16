@@ -1,6 +1,7 @@
 """Dagster assets for the daily run (PLAN §4.4, §8.3 `daily.yml`).
 
-    lake -> backfill -> worldbank, fx, bps, manual, news -> silver -> lake_commit -> neon_export
+    lake -> backfill -> worldbank, fx, bps, bi_rate, jisdor, manual, news -> silver
+         -> press_releases -> lake_commit -> neon_export
 
 Every run works in a fresh directory: `lake` pulls Silver from the Hugging Face dataset, the source
 assets add Bronze files, `silver` checks and merges, `lake_commit` pushes everything as one dataset
@@ -21,18 +22,22 @@ from i360_pipeline.contracts.quality import Finding
 from i360_pipeline.lake import latest, read_silver
 from i360_pipeline.lake.hf_sync import HfHub, LakeSnapshot, pull, push
 from i360_pipeline.serve import neon
+from i360_pipeline.sources import bi
 from i360_pipeline.sources.bps import FIRST_YEAR
 from i360_pipeline.steps import (
     MergeSummary,
     NewsResult,
+    PressResult,
     Run,
     Settings,
     SourceResult,
+    ingest_bi,
     ingest_bps,
     ingest_fx,
     ingest_fx_legacy,
     ingest_manual,
     ingest_news,
+    ingest_press,
     ingest_worldbank,
     ingest_worldbank_archive,
     merge_results,
@@ -85,7 +90,11 @@ def lake(config: PipelineConfig) -> Lake:
 
 @dg.asset
 def backfill(lake: Lake) -> MergeSummary | None:
-    """History import, run once on an empty lake: WDI archive, Neon USD/IDR, all BPS years."""
+    """History import, run once on an empty lake: WDI archive, Neon USD/IDR, all BPS years.
+
+    All or nothing: if one source fails, the run stops before anything is pushed. A lake with part
+    of the history would no longer be empty, so the missing part could never be imported (DB-2).
+    """
     run = lake.run
     empty = read_silver(run.root).height == 0
     if not lake.config.backfill:
@@ -101,6 +110,14 @@ def backfill(lake: Lake) -> MergeSummary | None:
         ingest_bps(run, range(FIRST_YEAR, run.clock().year + 1)),
     ]
     _, summary = merge_results(run, results)
+    failed = [
+        f"{name}: {finding.detail}"
+        for name, findings in summary.findings.items()
+        for finding in findings
+        if finding.is_error
+    ]
+    if failed or summary.rejected:
+        raise PipelineError(f"backfill incomplete, nothing is stored ({'; '.join(failed)})")
     return summary
 
 
@@ -121,6 +138,16 @@ def bps(lake: Lake) -> SourceResult:
 
 
 @dg.asset(deps=[backfill])
+def bi_rate(lake: Lake) -> SourceResult:
+    return ingest_bi(lake.run, bi.POLICY_RATE)
+
+
+@dg.asset(deps=[backfill])
+def jisdor(lake: Lake) -> SourceResult:
+    return ingest_bi(lake.run, bi.JISDOR)
+
+
+@dg.asset(deps=[backfill])
 def manual(lake: Lake) -> SourceResult:
     return ingest_manual(lake.run)
 
@@ -132,20 +159,34 @@ def news(lake: Lake) -> NewsResult:
 
 @dg.asset
 def silver(
-    lake: Lake, worldbank: SourceResult, fx: SourceResult, bps: SourceResult, manual: SourceResult
+    lake: Lake,
+    worldbank: SourceResult,
+    fx: SourceResult,
+    bps: SourceResult,
+    bi_rate: SourceResult,
+    jisdor: SourceResult,
+    manual: SourceResult,
 ) -> SilverOutcome:
-    table, summary = merge_results(lake.run, [worldbank, fx, bps, manual])
+    table, summary = merge_results(lake.run, [worldbank, fx, bps, bi_rate, jisdor, manual])
     return SilverOutcome(summary, post_merge_findings(table, lake.run.clock().date()))
 
 
+@dg.asset(deps=[silver])
+def press_releases(lake: Lake) -> PressResult:
+    """After `silver`, because the merged BI-Rate decisions say which texts are missing."""
+    return ingest_press(lake.run)
+
+
 @dg.asset
-def lake_commit(lake: Lake, silver: SilverOutcome, news: NewsResult) -> str | None:
+def lake_commit(
+    lake: Lake, silver: SilverOutcome, news: NewsResult, press_releases: PressResult
+) -> str | None:
     if lake.config.local or lake.hub is None or lake.snapshot is None:
         return None
     s = silver.summary
     message = (
         f"pipeline run {lake.run.run_id}: +{s.inserted} new, ~{s.revised} revised, "
-        f"{news.added} headlines"
+        f"{news.added} headlines, {press_releases.added} press releases"
     )
     return push(lake.hub, lake.snapshot, lake.run.root, message=message)
 
@@ -166,7 +207,21 @@ def neon_export(lake: Lake, silver: SilverOutcome, lake_commit: str | None) -> l
     return [p.summary() for p in plans]
 
 
-ASSETS = [lake, backfill, worldbank, fx, bps, manual, news, silver, lake_commit, neon_export]
+ASSETS = [
+    lake,
+    backfill,
+    worldbank,
+    fx,
+    bps,
+    bi_rate,
+    jisdor,
+    manual,
+    news,
+    silver,
+    press_releases,
+    lake_commit,
+    neon_export,
+]
 defs = dg.Definitions(assets=ASSETS)
 
 

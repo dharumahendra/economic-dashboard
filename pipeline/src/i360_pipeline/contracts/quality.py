@@ -26,7 +26,11 @@ from i360_pipeline.contracts.robust import DEFAULT_WINDOW, spike_flags
 from i360_pipeline.lake.schema import UTC_TS
 
 MAX_OUT_OF_RANGE = 0.01
-FRESHNESS = {"daily": timedelta(days=4), "annual": timedelta(days=2 * 366)}
+FRESHNESS = {
+    "daily": timedelta(days=4),
+    "event": timedelta(days=50),  # policy meetings: monthly, at most 43 days apart since 2016
+    "annual": timedelta(days=2 * 366),
+}
 
 
 @dataclass(frozen=True)

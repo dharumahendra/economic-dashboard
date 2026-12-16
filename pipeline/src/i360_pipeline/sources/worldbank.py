@@ -2,8 +2,9 @@
 
 Two endpoints:
 - the current WDI (`/country/IDN/indicator/...`), fetched daily; its values are the latest release;
-- the WDI Database Archives (source 57), one response per indicator and archived release
-  ("version", e.g. 201607 = July 2016). Replaying the versions in order rebuilds what was known
+- the WDI Database Archives (source 57), one response per indicator with every archived release
+  ("version", e.g. 201607 = July 2016). Asking per release took 432 requests, and the API often
+  leaves those hanging for minutes. Replaying the versions in order rebuilds what was known
   at each release, which is what model training needs (`as_of`). The day of a release is not
   published, only its month, so those versions are dated the 1st of the month and flagged
   `known_from_estimated`.
@@ -22,6 +23,7 @@ SOURCE = "worldbank"
 BASE = "https://api.worldbank.org/v2"
 COUNTRY = "IDN"
 ARCHIVE_SOURCE_ID = "57"
+ARCHIVE_TIMEOUT = 300.0  # seconds; an uncached archive response takes 20-80 s to start
 
 INDICATORS = {
     "FP.CPI.TOTL.ZG": "wb.cpi.inflation",
@@ -38,10 +40,10 @@ def versions_url() -> str:
     return f"{BASE}/sources/{ARCHIVE_SOURCE_ID}/version?format=json&per_page=1000"
 
 
-def archive_url(indicator: str, version: str) -> str:
+def archive_url(indicator: str) -> str:
     return (
         f"{BASE}/sources/{ARCHIVE_SOURCE_ID}/country/{COUNTRY}/series/{indicator}"
-        f"/version/{version}/data?format=json&per_page=1000"
+        "/version/all/data?format=json&per_page=30000"
     )
 
 
@@ -96,25 +98,33 @@ def parse_versions(payload: bytes) -> list[str]:
     return versions
 
 
-def parse_archive(payload: bytes, raw_ref: str, version: str) -> pl.DataFrame:
-    """One indicator in one archived release. An archive without the series parses as empty."""
+def parse_archive(payload: bytes, raw_ref: str) -> dict[str, pl.DataFrame]:
+    """One indicator in every archived release: version id -> its values, oldest release first.
+
+    A release that lists the series without any value maps to an empty frame.
+    """
     doc = load_json(payload, "worldbank archive")
-    if isinstance(doc, list):  # error envelope, e.g. the series is not in this release
-        if doc and isinstance(doc[0], dict) and "message" in doc[0]:
-            return incoming_frame([])
-        raise ParseError("worldbank archive: unexpected top-level shape")
+    if isinstance(doc, list) and doc and isinstance(doc[0], dict) and "message" in doc[0]:
+        raise ParseError(f"worldbank archive: API error {_message(doc[0])}")
     try:
         if int(doc.get("pages", 1)) > 1:
             raise ParseError("worldbank archive: response has more than one page")
         records = doc["source"]["data"] or []
-    except (KeyError, TypeError):
+        total = int(doc["total"])
+    except (KeyError, TypeError, ValueError, AttributeError):
         raise ParseError("worldbank archive: unexpected shape") from None
 
-    rows = []
+    if len(records) != total:
+        raise ParseError(f"worldbank archive: {len(records)} of {total} records")
+
+    versions: dict[str, list[dict[str, Any]]] = {}
     for rec in records:
         concepts = {v["concept"]: v["id"] for v in rec.get("variable", [])}
-        if concepts.get("Version") != version or concepts.get("Country") != COUNTRY:
-            raise ParseError(f"worldbank archive: record not for {COUNTRY} version {version}")
+        if concepts.get("Country") != COUNTRY:
+            raise ParseError(f"worldbank archive: record not for {COUNTRY}")
+        version = concepts.get("Version", "")
+        version_date(version)  # refuses a malformed id
+        rows = versions.setdefault(version, [])
         series = INDICATORS.get(concepts.get("Series", ""))
         if series is None:
             raise ParseError(f"worldbank archive: unexpected series {concepts.get('Series')!r}")
@@ -130,7 +140,7 @@ def parse_archive(payload: bytes, raw_ref: str, version: str) -> pl.DataFrame:
                 raw_ref=raw_ref,
             )
         )
-    return incoming_frame(rows)
+    return {version: incoming_frame(rows) for version, rows in sorted(versions.items())}
 
 
 def _year(value: Any) -> int:
