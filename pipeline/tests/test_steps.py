@@ -154,6 +154,27 @@ def test_a_failing_source_is_isolated(tmp_path):
     assert set(latest(silver)["source"]) == {"exchangerate_api", "bps"}
 
 
+def test_world_bank_outlasts_a_slow_and_flaky_origin(tmp_path):
+    """An uncached answer can take 100 s and the origin answers 502 for a while (Dec 2026)."""
+    net, sleeps, timeouts = FakeNet(), [], []
+    failures = {"FP.CPI.TOTL.ZG": 3}
+
+    def opener(request, timeout):
+        timeouts.append(timeout)
+        indicator = request.full_url.split("/indicator/")[1].split("?")[0]
+        if failures.get(indicator):
+            failures[indicator] -= 1
+            raise urllib.error.HTTPError(request.full_url, 502, "Bad Gateway", {}, None)
+        return net(request, timeout)
+
+    http = Http(opener=opener, pause=0, sleep=sleeps.append)
+    result = ingest_worldbank(Run(tmp_path, "r1", SETTINGS, http=http, clock=lambda: NOW))
+
+    assert result.error is None and len(result.batches) == 3
+    assert sleeps == [30.0, 90.0, 180.0]
+    assert set(timeouts) == {150.0}
+
+
 def test_errors_never_contain_the_api_key(tmp_path):
     _, summary = daily(make_run(tmp_path, FakeNet(fail="v6.exchangerate-api.com")))
     details = " ".join(f.detail for fs in summary.findings.values() for f in fs)

@@ -29,7 +29,8 @@ concurrency:
 jobs:
   pipeline:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # World Bank alone can need ~45 min in the worst case (3 indicators x 4 slow attempts).
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
 

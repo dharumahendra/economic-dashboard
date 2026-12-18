@@ -78,8 +78,11 @@ class Run:
         data: bytes | None = None,
         pause: float | None = None,
         timeout: float | None = None,
+        backoff: tuple[float, ...] | None = None,
     ) -> tuple[bytes, BronzeFile]:
-        payload = self.http.get(url, label=label, data=data, pause=pause, timeout=timeout)
+        payload = self.http.get(
+            url, label=label, data=data, pause=pause, timeout=timeout, backoff=backoff
+        )
         return payload, self.store(bronze_source, payload, ext=ext)
 
     def store(self, bronze_source: str, payload: bytes, *, ext: str) -> BronzeFile:
@@ -164,6 +167,8 @@ def ingest_worldbank(run: Run) -> SourceResult:
                 worldbank.current_url(indicator),
                 label=f"worldbank {indicator}",
                 ext="json",
+                timeout=worldbank.CURRENT_TIMEOUT,
+                backoff=worldbank.CURRENT_BACKOFF,
             )
             rows = worldbank.parse_current(payload, ref.ref)
             result.batches.append(Batch(worldbank.SOURCE, rows, ref.fetched_at))

@@ -52,6 +52,22 @@ def test_client_errors_are_not_retried_and_hide_the_url():
     assert opener.calls == 1
 
 
+def test_a_source_can_ask_for_its_own_retry_waits():
+    sleeps: list[float] = []
+    opener = Script(http_error(502), http_error(502), b"ok")
+
+    assert http(opener, sleeps).get(SECRET_URL, label="wb", backoff=(30.0, 90.0)) == b"ok"
+    assert sleeps == [30.0, 90.0]
+
+
+def test_the_cloudflare_request_id_is_kept_in_the_error():
+    error = urllib.error.HTTPError(SECRET_URL, 502, "x", {"CF-Ray": "a6be661e0997323e-DFW"}, None)
+    with pytest.raises(FetchError) as caught:
+        http(Script(error, error, error), []).get(SECRET_URL, label="wb")
+
+    assert str(caught.value) == "wb: HTTP 502 (cf-ray a6be661e0997323e-DFW)"
+
+
 def test_gives_up_after_the_last_retry():
     opener = Script(http_error(500), http_error(502), TimeoutError())
     with pytest.raises(FetchError, match="erapi: TimeoutError"):

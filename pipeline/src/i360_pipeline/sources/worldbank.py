@@ -25,6 +25,13 @@ COUNTRY = "IDN"
 ARCHIVE_SOURCE_ID = "57"
 ARCHIVE_TIMEOUT = 300.0  # seconds; an uncached archive response takes 20-80 s to start
 
+# The current WDI sits behind Cloudflare. A cached answer comes in under a second, but an
+# uncached one took 19-102 s in probes from a laptop and a GitHub runner on 18 Dec 2026, and
+# the origin sometimes answers 502 for a while. Runs on 16 and 17 Dec failed because the
+# default 60 s timeout and 40 s of retries gave up too early.
+CURRENT_TIMEOUT = 150.0
+CURRENT_BACKOFF = (30.0, 90.0, 180.0)  # seconds before each retry, about 5 minutes in all
+
 INDICATORS = {
     "FP.CPI.TOTL.ZG": "wb.cpi.inflation",
     "NY.GDP.MKTP.CD": "wb.gdp.current_usd",
