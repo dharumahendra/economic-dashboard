@@ -51,25 +51,29 @@ class Http:
         data: bytes | None = None,
         pause: float | None = None,
         timeout: float | None = None,
+        backoff: tuple[float, ...] | None = None,
     ) -> bytes:
         """GET `url` and return the body. `label` names the request in errors instead of the URL.
 
         With `data` (an encoded form) the request is a POST; only use it for forms that read data,
-        because it is retried like a GET. `pause` overrides the pacing and
-        `timeout` the waiting time, for a slower source.
+        because it is retried like a GET. `pause` overrides the pacing, `timeout` the waiting
+        time and `backoff` the waits before each retry, for a slower or flakier source.
         """
         request = urllib.request.Request(
             url, data=data, headers={"User-Agent": USER_AGENT, "Accept": "*/*", **(headers or {})}
         )
+        waits = self.backoff if backoff is None else backoff
         failure = "no attempt"
-        for attempt in range(len(self.backoff) + 1):
+        for attempt in range(len(waits) + 1):
             if attempt:
-                self.sleep(self.backoff[attempt - 1])
+                self.sleep(waits[attempt - 1])
             self._wait_turn(self.pause if pause is None else pause)
             try:
                 return self.opener(request, self.timeout if timeout is None else timeout)
             except urllib.error.HTTPError as error:
-                failure = f"HTTP {error.code}"
+                # Cloudflare's request id lets the source's operators find the failed request.
+                ray = error.headers.get("CF-Ray") if error.headers else None
+                failure = f"HTTP {error.code}" + (f" (cf-ray {ray})" if ray else "")
                 if error.code not in RETRY_STATUS:
                     break
             except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
