@@ -1,0 +1,205 @@
+province,city,code
+Semua Provinsi,,0000
+Aceh,,1100
+Aceh,Kab. Aceh Besar,1108
+Aceh,Kab. Pidie,1109
+Aceh,Kota Banda Aceh,1171
+Aceh,Kota Lhokseumawe,1174
+Aceh,Kota Meulaboh,1107
+Lampung,,1800
+Lampung,Kota Bandar Lampung,1871
+Lampung,Kota Metro,1872
+Banten,,3600
+Banten,Kab. Pandeglang,3601
+Banten,Kab. Serang,3604
+Banten,Kota Cilegon,3672
+Banten,Kota Serang,3673
+Banten,Kota Tangerang,3671
+Jawa Barat,,3200
+Jawa Barat,Kab. Cianjur,3203
+Jawa Barat,Kab. Cirebon,3209
+Jawa Barat,Kab. Garut,3205
+Jawa Barat,Kab. Karawang,3215
+Jawa Barat,Kab. Subang,3213
+Jawa Barat,Kab. Sumedang,3211
+Jawa Barat,Kab. Tasikmalaya,3206
+Jawa Barat,Kota Bandung,3273
+Jawa Barat,Kota Bekasi,3275
+Jawa Barat,Kota Bogor,3271
+Jawa Barat,Kota Cirebon,3274
+Jawa Barat,Kota Depok,3276
+Jawa Barat,Kota Sukabumi,3272
+Jawa Barat,Kota Tasikmalaya,3278
+DKI Jakarta,,3100
+DKI Jakarta,Kota Jakarta Pusat,3173
+Jawa Tengah,,3300
+Jawa Tengah,Kab. Banjarnegara,3304
+Jawa Tengah,Kab. Banyumas,3302
+Jawa Tengah,Kab. Blora,3316
+Jawa Tengah,Kab. Boyolali,3309
+Jawa Tengah,Kab. Cilacap,3301
+Jawa Tengah,Kab. Karanganyar,3313
+Jawa Tengah,Kab. Kebumen,3305
+Jawa Tengah,Kab. Klaten,3310
+Jawa Tengah,Kab. Kudus,3319
+Jawa Tengah,Kab. Magelang,3308
+Jawa Tengah,Kab. Pati,3318
+Jawa Tengah,Kab. Rembang,3317
+Jawa Tengah,Kab. Sragen,3314
+Jawa Tengah,Kab. Sukoharjo,3311
+Jawa Tengah,Kab. Wonogiri,3312
+Jawa Tengah,Kota Magelang,3371
+Jawa Tengah,Kota Semarang,3374
+Jawa Tengah,Kota Surakarta (Solo),3372
+Jawa Tengah,Kota Tegal,3376
+DI Yogyakarta,,3400
+DI Yogyakarta,Kota Yogyakarta,3471
+Jawa Timur,,3500
+Jawa Timur,Kab. Bangkalan,3526
+Jawa Timur,Kab. Banyuwangi,3510
+Jawa Timur,Kab. Blitar,3505
+Jawa Timur,Kab. Bojonegoro,3522
+Jawa Timur,Kab. Gresik,3525
+Jawa Timur,Kab. Jember,3509
+Jawa Timur,Kab. Jombang,3517
+Jawa Timur,Kab. Kediri,3506
+Jawa Timur,Kab. Lamongan,3524
+Jawa Timur,Kab. Madiun,3519
+Jawa Timur,Kab. Malang,3507
+Jawa Timur,Kab. Mojokerto,3516
+Jawa Timur,Kab. Nganjuk,3518
+Jawa Timur,Kab. Ngawi,3521
+Jawa Timur,Kab. Pamekasan,3528
+Jawa Timur,Kab. Pasuruan,3514
+Jawa Timur,Kab. Ponorogo,3502
+Jawa Timur,Kab. Probolinggo,3513
+Jawa Timur,Kab. Sampang,3527
+Jawa Timur,Kab. Sidoarjo,3515
+Jawa Timur,Kab. Sumenep,3529
+Jawa Timur,Kab. Tuban,3523
+Jawa Timur,Kab. Tulungagung,3504
+Jawa Timur,Kota Blitar,3572
+Jawa Timur,Kota Kediri,3571
+Jawa Timur,Kota Madiun,3577
+Jawa Timur,Kota Malang,3573
+Jawa Timur,Kota Mojokerto,3576
+Jawa Timur,Kota Pasuruan,3575
+Jawa Timur,Kota Probolinggo,3574
+Jawa Timur,Kota Surabaya,3578
+Bali,,5100
+Bali,Kab. Badung,5103
+Bali,Kab. Bangli,5106
+Bali,Kab. Gianyar,5104
+Bali,Kab. Karangasem,5107
+Bali,Kab. Tabanan,5102
+Bali,Kota Denpasar,5171
+Bali,Kota Singaraja,5108
+Nusa Tenggara Barat,,5200
+Nusa Tenggara Barat,Kab. Lombok Timur,5203
+Nusa Tenggara Barat,Kab. Sumbawa,5204
+Nusa Tenggara Barat,Kota Bima,5272
+Nusa Tenggara Barat,Kota Mataram,5271
+Nusa Tenggara Timur,,5300
+Nusa Tenggara Timur,Kab. Sumba Timur,5302
+Nusa Tenggara Timur,Kota Kupang,5371
+Nusa Tenggara Timur,Kota Maumere,5310
+Sumatera Utara,,1200
+Sumatera Utara,Kota Gunung Sitoli,1278
+Sumatera Utara,Kota Medan,1275
+Sumatera Utara,Kota Padang Sidempuan,1277
+Sumatera Utara,Kota Pematang Siantar,1273
+Sumatera Utara,Kota Sibolga,1271
+Kalimantan Barat,,6100
+Kalimantan Barat,Kab. Sintang,6107
+Kalimantan Barat,Kota Pontianak,6171
+Kalimantan Barat,Kota Singkawang,6172
+Kalimantan Selatan,,6300
+Kalimantan Selatan,Kab. Kotabaru,6302
+Kalimantan Selatan,Kota Banjarmasin,6371
+Kalimantan Selatan,Kota Tanjung,6309
+Kalimantan Tengah,,6200
+Kalimantan Tengah,Kota Palangkaraya,6271
+Kalimantan Tengah,Kota Sampit,6202
+Kalimantan Timur,,6400
+Kalimantan Timur,Kota Balikpapan,6471
+Kalimantan Timur,Kota Bontang,6474
+Kalimantan Timur,Kota Samarinda,6472
+Kalimantan Utara,,6500
+Kalimantan Utara,Kab. Bulungan,6502
+Kalimantan Utara,Kab. Nunukan,6504
+Kalimantan Utara,Kota Tarakan,6571
+Gorontalo,,7500
+Gorontalo,Kab. Bonebolango,7504
+Gorontalo,Kab. Bualemo,7501
+Gorontalo,Kab. Gorontalo,7502
+Gorontalo,Kab. Gorontalo Utara,7505
+Gorontalo,Kab. Pohuwato,7503
+Gorontalo,Kota Gorontalo,7571
+Sulawesi Selatan,,7300
+Sulawesi Selatan,Kab. Bulukumba,7302
+Sulawesi Selatan,Kab. Enrekang,7316
+Sulawesi Selatan,Kab. Maros,7308
+Sulawesi Selatan,Kab. Pinrang,7315
+Sulawesi Selatan,Kab. Sidenreng Rappang,7314
+Sulawesi Selatan,Kab. Takalar,7305
+Sulawesi Selatan,Kota Makassar,7371
+Sulawesi Selatan,Kota Palopo,7373
+Sulawesi Selatan,Kota Parepare,7372
+Sulawesi Selatan,Kota Watampone,7311
+Sulawesi Tenggara,,7400
+Sulawesi Tenggara,Kota Bau-Bau,7472
+Sulawesi Tenggara,Kota Kendari,7471
+Sulawesi Tengah,,7200
+Sulawesi Tengah,Kab. Banggai,7202
+Sulawesi Tengah,Kota Palu,7271
+Sulawesi Utara,,7100
+Sulawesi Utara,Kota Kotamobagu,7174
+Sulawesi Utara,Kota Manado,7171
+Sumatera Barat,,1300
+Sumatera Barat,Kota Bukittinggi,1375
+Sumatera Barat,Kota Padang,1371
+Sulawesi Barat,,7600
+Sulawesi Barat,Kab. Majene,7601
+Sulawesi Barat,Kab. Polewali Mandar,7602
+Sulawesi Barat,Kota Mamuju,7604
+Maluku,,8100
+Maluku,Kota Ambon,8171
+Maluku,Kota Tual,8172
+Maluku Utara,,8200
+Maluku Utara,Kota Ternate,8271
+Papua,,9400
+Papua,Kab. Jayawijaya,9702
+Papua,Kab. Merauke,9501
+Papua,Kab. Mimika,9601
+Papua,Kab. Nabire,9604
+Papua,Kota Jayapura,9471
+Papua Barat,,9100
+Papua Barat,Kab. Manokwari,9105
+Papua Barat,Kota Sorong,9271
+Riau,,1400
+Riau,Kab. Bengkalis,1408
+Riau,Kab. Kampar,1406
+Riau,Kab. Rokan Hulu,1407
+Riau,Kab. Siak,1405
+Riau,Kota Dumai,1473
+Riau,Kota Pekanbaru,1471
+Riau,Kota Tembilahan,1403
+Kepulauan Riau,,2100
+Kepulauan Riau,Kota Batam,2171
+Kepulauan Riau,Kota Tanjung Pinang,2172
+Jambi,,1500
+Jambi,Kab. Bungo,1509
+Jambi,Kota Jambi,1571
+Bengkulu,,1700
+Bengkulu,Kota Bengkulu,1771
+Sumatera Selatan,,1600
+Sumatera Selatan,Kab. Banyuasin,1607
+Sumatera Selatan,Kab. Musi Rawas,1605
+Sumatera Selatan,Kab. Ogan Ilir,1610
+Sumatera Selatan,Kab. Ogan Komering Ilir,1602
+Sumatera Selatan,Kab. Ogan Komering Ulu Timur,1609
+Sumatera Selatan,Kota Lubuk Linggau,1674
+Sumatera Selatan,Kota Palembang,1671
+Kepulauan Bangka Belitung,,1900
+Kepulauan Bangka Belitung,Kota Pangkal Pinang,1971
+Kepulauan Bangka Belitung,Kota Tanjung Pandan,1902

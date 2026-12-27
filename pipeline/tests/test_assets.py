@@ -21,11 +21,12 @@ def test_asset_graph_matches_the_daily_flow():
     def upstream(name: str) -> set[str]:
         return {k.to_user_string() for k in graph.get(dg.AssetKey(name)).parent_keys}
 
-    for source in ("worldbank", "fx", "bps", "bi_rate", "jisdor", "manual", "news"):
-        assert upstream(source) == {"lake", "backfill"}
-    assert upstream("silver") == {
-        *("lake", "worldbank", "fx", "bps", "bi_rate", "jisdor", "manual")
+    observations = {
+        *("worldbank", "fx", "bps", "bps_cpi", "bi_rate", "jisdor", "food_prices", "manual"),
     }
+    for source in (*observations, "news"):
+        assert upstream(source) == {"lake", "backfill"}
+    assert upstream("silver") == {"lake", *observations}
     assert upstream("press_releases") == {"lake", "silver"}
     assert upstream("lake_commit") == {"lake", "silver", "news", "press_releases"}
     assert upstream("neon_export") == {"lake", "silver", "lake_commit"}

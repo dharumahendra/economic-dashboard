@@ -109,6 +109,8 @@ the Prisma CLI uses the owner role, through `DIRECT_URL`.
 | Latest USD/IDR rate | [ExchangeRate-API](https://www.exchangerate-api.com/) |
 | BI-Rate, JISDOR, policy press releases | [Bank Indonesia](https://www.bi.go.id/) (press release texts are stored privately, not republished) |
 | USD/IDR history | [Frankfurter](https://frankfurter.dev/) (European Central Bank reference rates) |
+| Monthly CPI and inflation, 150 cities | [BPS – Statistics Indonesia](https://www.bps.go.id/) |
+| Daily food prices | [PIHPS Nasional, Bank Indonesia](https://www.bi.go.id/hargapangan) (daily data stored privately; only aggregates are shown) |
 | Unemployment by education | [BPS – Statistics Indonesia](https://www.bps.go.id/) |
 | News | Google News RSS |
 
