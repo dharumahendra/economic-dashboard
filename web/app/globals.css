@@ -18,6 +18,10 @@
   --color-ink: #13232e;
   --color-ink-soft: #4f5e67;
   --color-rule: #d3dad6;
+  /* Status only, always next to an icon and a label; never a chart series. */
+  --color-good: #1a7a3c;
+  --color-warning: #b54708;
+  --color-critical: #b42318;
 }
 
 @layer base {

@@ -2,7 +2,10 @@ import { prisma } from "@/lib/prisma";
 import HomePage from "@/app/Home";
 import { formatDate } from "@/lib/format";
 
-const yearOf = (date: Date) => Number(formatDate(date, "yyyy"));
+// Without this the page would keep the figures of the last deploy.
+export const revalidate = 3600;
+
+const yearOf =(date: Date) => Number(formatDate(date, "yyyy"));
 
 function yearSpan(from: Date | number | null, to: Date | number | null) {
   if (from === null || to === null) return null;

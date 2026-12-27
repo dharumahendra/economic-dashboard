@@ -97,11 +97,16 @@ export default function HomePage({ figures }: { figures: HomeFigures }) {
               grafik, tanpa tafsiran tambahan.
             </p>
             <p>
-              Inflasi dan pertumbuhan ekonomi berasal dari World Bank. Pengangguran menurut
-              pendidikan berasal dari BPS. Kurs rupiah berasal dari Frankfurter (data Bank
+              Inflasi tahunan dan pertumbuhan ekonomi berasal dari World Bank. Inflasi bulanan
+              dan pengangguran menurut pendidikan berasal dari BPS. Kurs rupiah berasal dari Frankfurter (data Bank
               Sentral Eropa) dan ExchangeRate-API. Beberapa angka 2025 diisi manual dari Bank
               Indonesia, BPS, dan IMF sampai sumber utamanya terbit; sumber setiap angka
               tertulis di bawah judul grafiknya.
+            </p>
+            <p>
+              <Link href="/pipeline" className="font-medium text-ink underline underline-offset-4">
+                Lihat kapan setiap data terakhir diperbarui
+              </Link>
             </p>
           </div>
         </div>

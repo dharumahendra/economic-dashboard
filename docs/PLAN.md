@@ -88,13 +88,13 @@ jujur, lalu prediksinya dicatat dan dinilai secara publik.
 | F-15 | Atribusi sumber | ✅ |
 | F-16 | Berita terkait 7 hari terakhir | ✅ |
 | F-17 | Navigasi lompat ke bagian | ✅ |
-| F-18 | Inflasi **bulanan** (BPS) menggantikan/melengkapi inflasi tahunan World Bank | ⬜ SP-1 |
+| F-18 | Inflasi **bulanan** (BPS) menggantikan/melengkapi inflasi tahunan World Bank | ✅ |
 | F-19 | **Rupiah Stress Radar**: rezim kurs + fan chart forecast 1–30 hari + peluang melewati ambang | ⬜ SP-3 |
 | F-20a | **Inflasi Hari Ini**: nowcast bulan berjalan per kota + kelompok makanan | ⬜ SP-5 |
 | F-20b | **Hawk-o-meter**: skor nada siaran pers BI + probabilitas keputusan RDG berikutnya | ⬜ SP-6 |
 | F-20c | **Indeks sentimen berita ekonomi** harian | ⬜ SP-7 |
 | F-20d | **Simulator kebijakan** interaktif (berjalan di browser) | ⬜ SP-9 |
-| F-20e | **Riwayat revisi**: grafik versi-versi angka yang pernah dirilis untuk satu periode | ⬜ SP-1 |
+| F-20e | **Riwayat revisi**: grafik versi-versi angka yang pernah dirilis untuk satu periode (di `/pipeline`) | ✅ |
 
 ### 2.3 Dasbor Sosial (`/social`)
 | # | Fitur | Status |
@@ -111,7 +111,7 @@ jujur, lalu prediksinya dicatat dan dinilai secara publik.
 |---|---|---|---|
 | F-30 | `/pangan` | **Peta Rambatan Harga** pangan antar kota + prediksi 7–14 hari | ⬜ SP-8 |
 | F-31 | `/models` | **Leaderboard Prediction Ledger**: setiap model vs baseline, skor historis, model card | ⬜ SP-2 |
-| F-32 | `/pipeline` | Status pipeline: kesegaran tiap sumber, run terakhir, jumlah baris, hasil uji kualitas | ⬜ SP-1 |
+| F-32 | `/pipeline` | Status pipeline: kesegaran tiap sumber, run terakhir, jumlah baris, hasil uji kualitas | ✅ |
 
 ### 2.5 Pipeline & ML (backend)
 | # | Fitur | Status |
@@ -676,8 +676,8 @@ Dipecah menjadi tiga tahap, masing-masing satu atau beberapa PR kecil (diputuska
 - [x] [1c] S-06 PIHPS, harian dan histori langsung dari BI (bukan impor arsip). **Verifikasi** 27 Des 2026: 14 sampel komoditas-bulan acak 2018–2026, 35.019 harga, semuanya sama dengan arsip v0rein/harga-pangan
 - [x] [1c] Proyek dbt Silver → Gold (`pipeline/dbt`): `series`, `observation`, `observation_revision`, `food_price_weekly`, `food_price_daily` + uji dbt. Gold dibangun ulang tiap run dan tidak didorong ke dataset HF
 - [x] [1c] Ekspor Gold → tabel Neon baru (§6.5) + migrasi Prisma `20261227150000_pipeline_tables`. Migrasi diterapkan pemilik database (`pnpm exec prisma migrate deploy`) sebelum rilis ke `main`; sebelum itu ekspor Gold dilewati dengan pesan
-- [ ] [1c] Halaman `/pipeline` (F-32) dan "Riwayat revisi" (F-20e)
-- [ ] [1c] Inflasi bulanan di `/economic` (F-18)
+- [x] [1c] Halaman `/pipeline` (F-32) dan "Riwayat revisi" (F-20e)
+- [x] [1c] Inflasi bulanan di `/economic` (F-18)
 - [ ] Nonaktifkan ingest TypeScript (`/api/cron/update`, `scripts/update-data.ts`) setelah pipeline stabil 7 hari
 
 Keputusan SP-1a (disetujui 14 Des 2026):

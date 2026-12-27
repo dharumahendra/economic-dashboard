@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 const LINKS = [
   { href: "/economic", label: "Ekonomi" },
   { href: "/social", label: "Sosial" },
+  { href: "/pipeline", label: "Status data" },
   { href: "/#tentang", label: "Tentang data" },
 ];
 
@@ -23,7 +24,7 @@ export function SiteHeader() {
           Indonesia360
         </Link>
         <nav aria-label="Utama">
-          <ul className="flex gap-5 text-sm font-medium">
+          <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium">
             {LINKS.map(({ href, label }) => {
               const current = pathname === href;
               return (
