@@ -1,6 +1,7 @@
 """Dagster assets for the daily run (PLAN §4.4, §8.3 `daily.yml`).
 
-    lake -> backfill -> worldbank, fx, bps, bi_rate, jisdor, manual, news -> silver
+    lake -> backfill -> worldbank, fx, bps, bps_cpi, bi_rate, jisdor, food_prices, manual, news
+         -> silver
          -> press_releases -> lake_commit -> neon_export
 
 Every run works in a fresh directory: `lake` pulls Silver from the Hugging Face dataset, the source
@@ -33,10 +34,12 @@ from i360_pipeline.steps import (
     SourceResult,
     ingest_bi,
     ingest_bps,
+    ingest_bps_cpi,
     ingest_fx,
     ingest_fx_legacy,
     ingest_manual,
     ingest_news,
+    ingest_pihps,
     ingest_press,
     ingest_worldbank,
     ingest_worldbank_archive,
@@ -138,6 +141,11 @@ def bps(lake: Lake) -> SourceResult:
 
 
 @dg.asset(deps=[backfill])
+def bps_cpi(lake: Lake) -> SourceResult:
+    return ingest_bps_cpi(lake.run)
+
+
+@dg.asset(deps=[backfill])
 def bi_rate(lake: Lake) -> SourceResult:
     return ingest_bi(lake.run, bi.POLICY_RATE)
 
@@ -145,6 +153,11 @@ def bi_rate(lake: Lake) -> SourceResult:
 @dg.asset(deps=[backfill])
 def jisdor(lake: Lake) -> SourceResult:
     return ingest_bi(lake.run, bi.JISDOR)
+
+
+@dg.asset(deps=[backfill])
+def food_prices(lake: Lake) -> SourceResult:
+    return ingest_pihps(lake.run)
 
 
 @dg.asset(deps=[backfill])
@@ -163,12 +176,16 @@ def silver(
     worldbank: SourceResult,
     fx: SourceResult,
     bps: SourceResult,
+    bps_cpi: SourceResult,
     bi_rate: SourceResult,
     jisdor: SourceResult,
+    food_prices: SourceResult,
     manual: SourceResult,
 ) -> SilverOutcome:
-    table, summary = merge_results(lake.run, [worldbank, fx, bps, bi_rate, jisdor, manual])
-    return SilverOutcome(summary, post_merge_findings(table, lake.run.clock().date()))
+    run = lake.run
+    sources = [worldbank, fx, bps, bps_cpi, bi_rate, jisdor, food_prices, manual]
+    table, summary = merge_results(run, sources)
+    return SilverOutcome(summary, post_merge_findings(run.root, table, run.clock().date()))
 
 
 @dg.asset(deps=[silver])
@@ -213,8 +230,10 @@ ASSETS = [
     worldbank,
     fx,
     bps,
+    bps_cpi,
     bi_rate,
     jisdor,
+    food_prices,
     manual,
     news,
     silver,

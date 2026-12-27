@@ -24,6 +24,6 @@ uv run --env-file pipeline/.env python -m i360_pipeline run --lake C:\tmp\lake2
 - `--export dry-run`: hanya membaca Neon dan melaporkan baris yang akan ditambah/diubah.
 - Setiap run memakai folder kosong baru; run harian menolak lake yang belum di-backfill.
 
-Alur aset Dagster (`assets.py`): `lake → backfill → worldbank, fx, bps, bi_rate, jisdor, manual,
+Alur aset Dagster (`assets.py`): `lake → backfill → worldbank, fx, bps, bps_cpi, bi_rate, jisdor, food_prices, manual,
 news → silver → press_releases → lake_commit → neon_export`. Langkah-langkahnya fungsi biasa di `steps.py` sehingga bisa diuji tanpa
 Dagster.

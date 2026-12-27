@@ -30,7 +30,14 @@ from typing import Any, Protocol
 
 from i360_pipeline.lake.bronze import META_SUFFIX
 from i360_pipeline.lake.invariants import check_invariants
-from i360_pipeline.lake.silver import SilverWriteError, read_silver
+from i360_pipeline.lake.schema import YEARLY_SOURCES
+from i360_pipeline.lake.silver import (
+    SilverWriteError,
+    read_silver,
+    read_silver_year,
+    silver_years,
+    year_path,
+)
 
 BRONZE = "bronze"
 SILVER = "silver"
@@ -85,6 +92,11 @@ def push(hub: Hub, snapshot: LakeSnapshot, root: Path, *, message: str) -> str:
     if gone:
         raise LakeSyncError(f"Silver files disappeared locally (never deleted): {gone[:5]}")
     violations = check_invariants(read_silver(root))
+    for source in sorted(YEARLY_SOURCES):
+        for year in silver_years(root, source):
+            path = year_path(root, source, year).relative_to(root).as_posix()
+            if snapshot.silver.get(path) != silver_now[path]:  # only the years that changed
+                violations += check_invariants(read_silver_year(root, source, year))
     if violations:
         raise SilverWriteError(violations)
 

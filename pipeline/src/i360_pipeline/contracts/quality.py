@@ -13,6 +13,7 @@ Duplicates and the other bitemporal rules are enforced by `check_invariants` whe
 
 from __future__ import annotations
 
+import statistics
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -29,6 +30,8 @@ MAX_OUT_OF_RANGE = 0.01
 FRESHNESS = {
     "daily": timedelta(days=4),
     "event": timedelta(days=50),  # policy meetings: monthly, at most 43 days apart since 2016
+    "workday": timedelta(days=7),  # five working days
+    "monthly": timedelta(days=45),  # the next month is out by the 10th at the latest
     "annual": timedelta(days=2 * 366),
 }
 
@@ -137,10 +140,32 @@ def completeness_findings(
     return findings
 
 
+MIN_DAY_SHARE = 0.8
+COMPLETE_AFTER = timedelta(days=5)  # 95% of PIHPS prices are published by then
+
+
+def day_count_findings(latest: pl.DataFrame, today: date, label: str) -> list[Finding]:
+    """Warn when the newest day that should be complete has under 80% of the usual rows.
+
+    "Usual" is the median of the 30 stored days before it (PLAN §6.4). Only one day is judged per
+    run, so a gap is reported once or twice and not for a month.
+    """
+    counts = latest.group_by("period_start").len().sort("period_start")
+    counts = counts.filter(pl.col("period_start") <= today - COMPLETE_AFTER).tail(31)
+    if counts.height < 11:
+        return []
+    *before, count = counts.get_column("len").to_list()
+    usual = statistics.median(before)
+    if count >= MIN_DAY_SHARE * usual:
+        return []
+    day = counts.get_column("period_start")[-1]
+    return [Finding("completeness", "warning", f"{label} {day}: {count} rows, usually {usual:.0f}")]
+
+
 def spike_findings(latest: pl.DataFrame, since: date) -> list[Finding]:
     """Robust-z spikes (TEORI.md DE-5) on daily series, for days from `since` on."""
     findings = []
-    for series in (s for s in SERIES if s.frequency == "daily"):
+    for series in (s for s in SERIES if s.frequency in ("daily", "workday") and s.headline):
         rows = latest.filter(pl.col("series_id") == series.series_id).sort("period_start")
         if rows.height <= DEFAULT_WINDOW + 1:
             continue
@@ -157,7 +182,7 @@ def freshness_findings(latest: pl.DataFrame, today: date) -> list[Finding]:
     findings = []
     newest = latest.group_by("series_id").agg(pl.col("period_end").max())
     by_id = dict(newest.iter_rows())
-    for series in SERIES:
+    for series in (s for s in SERIES if s.headline):
         last = by_id.get(series.series_id)
         if last is None:
             if _expected(series):

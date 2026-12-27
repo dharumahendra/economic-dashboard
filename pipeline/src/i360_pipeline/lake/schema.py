@@ -47,6 +47,10 @@ SORT_ORDER = ("series_id", "period_start", "known_from")
 
 MANUAL_SOURCE = "manual"
 
+# Sources with millions of rows. Their Silver partition is split by the year of `period_start`, so a
+# daily run rewrites one small file instead of the whole history, and they are read on their own.
+YEARLY_SOURCES = frozenset({"pihps"})
+
 # Allowed characters for names used as path segments (source, run_id).
 SAFE_SEGMENT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 

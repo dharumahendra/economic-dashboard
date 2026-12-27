@@ -12,7 +12,15 @@ from i360_pipeline.lake.bronze import (
 from i360_pipeline.lake.invariants import Violation, check_append_only, check_invariants
 from i360_pipeline.lake.scd2 import MergeError, MergeResult, merge
 from i360_pipeline.lake.schema import INCOMING_SCHEMA, SILVER_SCHEMA, empty_silver
-from i360_pipeline.lake.silver import SilverWriteError, read_silver, write_silver
+from i360_pipeline.lake.silver import (
+    SilverWriteError,
+    read_silver,
+    read_silver_year,
+    scan_silver_years,
+    silver_years,
+    write_silver,
+    write_silver_year,
+)
 
 __all__ = [
     "INCOMING_SCHEMA",
@@ -33,6 +41,10 @@ __all__ = [
     "read_bronze",
     "read_bronze_meta",
     "read_silver",
+    "read_silver_year",
+    "scan_silver_years",
+    "silver_years",
     "write_bronze",
     "write_silver",
+    "write_silver_year",
 ]
