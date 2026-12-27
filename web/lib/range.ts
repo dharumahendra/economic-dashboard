@@ -18,6 +18,12 @@ export const SHORT_YEAR_RANGES = [
   { value: "all", label: "Semua", months: null },
 ] as const satisfies readonly RangeOption[];
 
+export const MONTH_RANGES = [
+  { value: "1y", label: "1 tahun", months: 12 },
+  { value: "3y", label: "3 tahun", months: 36 },
+  { value: "all", label: "Semua", months: null },
+] as const satisfies readonly RangeOption[];
+
 export const RATE_RANGES = [
   { value: "1m", label: "1 bulan", months: 1 },
   { value: "3m", label: "3 bulan", months: 3 },
