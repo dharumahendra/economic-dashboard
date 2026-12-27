@@ -1,0 +1,10 @@
+# In-memory: the inputs and outputs are Parquet files, so no database file is kept.
+i360:
+  target: lake
+  outputs:
+    lake:
+      type: duckdb
+      path: ":memory:"
+      threads: 2
+      settings:
+        TimeZone: UTC

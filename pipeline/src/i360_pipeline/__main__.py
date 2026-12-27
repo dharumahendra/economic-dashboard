@@ -9,12 +9,15 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+from datetime import UTC, datetime
 from typing import Any
 
 import dagster as dg
 
-from i360_pipeline.assets import ASSETS, SilverOutcome
-from i360_pipeline.steps import MergeSummary, NewsResult, PressResult
+from i360_pipeline.assets import ASSETS, Lake, PipelineError, SilverOutcome, connect
+from i360_pipeline.serve.gold import TablesMissing
+from i360_pipeline.serve.runs import Check, RunRecord, record_run, source_checks
+from i360_pipeline.steps import MergeSummary, NewsResult, PressResult, Settings, new_run_id
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -33,6 +36,7 @@ def main(argv: list[str] | None = None) -> int:
         "export": args.export,
         "backfill": args.backfill,
     }
+    started_at = datetime.now(UTC)
     result = dg.materialize(
         ASSETS,
         run_config={"ops": {"lake": {"config": config}}},
@@ -41,6 +45,8 @@ def main(argv: list[str] | None = None) -> int:
         raise_on_error=False,
     )
     lines, ok = report(result)
+    if args.export == "apply" and not args.local:
+        lines.append(store_record(run_record(result, started_at, ok)))
     text = "\n".join(lines)
     print(text)
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
@@ -87,6 +93,43 @@ def report(result: Any) -> tuple[list[str], bool]:
     for line in _output(result, "neon_export") or []:
         lines.append(f"- neon {line}")
     return lines, ok
+
+
+def run_record(result: Any, started_at: datetime, ok: bool) -> RunRecord:
+    lake: Lake | None = _output(result, "lake")
+    run_id = lake.run.run_id if lake else new_run_id(started_at, os.environ.get("GITHUB_RUN_ID"))
+    record = RunRecord(run_id, started_at, datetime.now(UTC), ok)
+    record.lake_commit = _output(result, "lake_commit")
+    # Only the step's name: an unexpected exception could quote anything, and this is public.
+    record.checks = [Check(step, "step", "error", "step failed") for step in _failed_steps(result)]
+    outcome: SilverOutcome | None = _output(result, "silver")
+    if outcome is not None:
+        summary = outcome.summary
+        record.inserted, record.revised = summary.inserted, summary.revised
+        record.unchanged = summary.unchanged
+        record.checks += source_checks(summary.findings, summary.rejected, outcome.warnings)
+    for name in ("news", "press_releases"):
+        errors = getattr(_output(result, name), "errors", [])
+        record.checks += [Check(name, "fetch", "warning", e) for e in errors]
+    return record
+
+
+def store_record(record: RunRecord) -> str:
+    """Save the run for the `/pipeline` page. A failure here never changes the run's outcome."""
+    url = Settings.from_env().database_url
+    if not url:
+        return "- warning: run not recorded, PIPELINE_DATABASE_URL is not set"
+    try:
+        record_run(lambda: connect(url), record)
+    except (TablesMissing, PipelineError) as error:
+        return f"- warning: run not recorded, {error}"
+    except Exception as error:  # psycopg errors can quote the connection: report the type only
+        return f"- warning: run not recorded ({type(error).__name__})"
+    return f"- run recorded as `{record.run_id}`"
+
+
+def _failed_steps(result: Any) -> list[str]:
+    return [e.step_key for e in result.all_events if e.is_step_failure]
 
 
 def _merge_lines(title: str, summary: MergeSummary) -> list[str]:

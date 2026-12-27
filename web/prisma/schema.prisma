@@ -3,8 +3,8 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
 }
 
@@ -12,47 +12,47 @@ model InflationData {
   id        String   @id @default(uuid())
   date      DateTime
   value     Float
-  category  String   
+  category  String
   source    String   @default("BPS")
   createdAt DateTime @default(now())
-  
-  @@index([date])
+
   @@unique([date, category], name: "date_category")
+  @@index([date])
 }
 
 model ExchangeRate {
   id        String   @id @default(uuid())
   date      DateTime
-  currency  String   
-  rate      Float 
+  currency  String
+  rate      Float
   buyRate   Float
   sellRate  Float
   source    String?
   createdAt DateTime @default(now())
-  
-  @@index([date, currency])
+
   @@unique([date, currency], name: "date_currency")
+  @@index([date, currency])
 }
 
 model GDPData {
   id        String   @id @default(uuid())
   date      DateTime // quarterly
-  value     Float    // in trillion IDR
-  growth    Float?   // percentage
+  value     Float // in trillion IDR
+  growth    Float? // percentage
   source    String   @default("BPS")
   createdAt DateTime @default(now())
-  
-  @@index([date])
+
   @@unique([date])
+  @@index([date])
 }
 
 model UnemploymentData {
-  id          String    @id @default(uuid())
-  category    String
-  percentage  Float
-  year        Int
-  source      String
-  createdAt   DateTime  @default(now( ))
+  id         String   @id @default(uuid())
+  category   String
+  percentage Float
+  year       Int
+  source     String
+  createdAt  DateTime @default(now())
 
   @@unique([year, category], name: "year_category")
   @@index([year])
@@ -62,12 +62,95 @@ model UnemploymentData {
 model CommodityPrice {
   id        String   @id @default(uuid())
   date      DateTime
-  commodity String   // rice, oil, gold, etc
+  commodity String // PIHPS commodity, e.g. cabai_rawit_merah; national daily price
   price     Float
-  unit      String   // IDR/kg, IDR/liter
+  unit      String // IDR/kg
   source    String
   createdAt DateTime @default(now())
-  
-  @@index([date, commodity])
+
   @@unique([date, commodity], name: "date_commodity")
+  @@index([date, commodity])
+}
+
+// --- Written by the pipeline from the lake's Gold layer (docs/PLAN.md §6.5) --------------------
+
+// What each series means and how fresh it is.
+model Series {
+  id           String        @id // series_id in the lake, e.g. bps.cpi.mtm.0000
+  name         String
+  unit         String
+  frequency    String // annual | monthly | workday | daily | event
+  source       String
+  license      String
+  description  String
+  headline     Boolean // false for the regional members of a family
+  newestPeriod DateTime      @db.Date
+  lastChange   DateTime      @db.Timestamptz(6)
+  observations Observation[]
+
+  @@index([source])
+}
+
+// Current value per period of the yearly, monthly and policy-rate series.
+model Observation {
+  seriesId           String
+  periodStart        DateTime @db.Date
+  periodEnd          DateTime @db.Date
+  value              Float
+  knownFrom          DateTime @db.Timestamptz(6)
+  knownFromEstimated Boolean
+  series             Series   @relation(fields: [seriesId], references: [id])
+
+  @@id([seriesId, periodStart])
+}
+
+// Every version of the values that were revised at least once.
+model ObservationRevision {
+  seriesId           String
+  periodStart        DateTime  @db.Date
+  knownFrom          DateTime  @db.Timestamptz(6)
+  knownUntil         DateTime? @db.Timestamptz(6) // null: this version still holds
+  value              Float
+  knownFromEstimated Boolean
+  source             String
+
+  @@id([seriesId, periodStart, knownFrom])
+}
+
+// Average PIHPS price per week, for the country (0000) and each province (BPS code).
+model FoodPriceWeekly {
+  commodity String
+  region    String
+  weekStart DateTime @db.Date // Monday
+  price     Float // IDR/kg
+  days      Int // days with a price in that week
+
+  @@id([commodity, region, weekStart])
+}
+
+model PipelineRun {
+  id         String             @id
+  startedAt  DateTime           @db.Timestamptz(3)
+  finishedAt DateTime           @db.Timestamptz(3)
+  status     String // success | failed
+  inserted   Int
+  revised    Int
+  unchanged  Int
+  lakeCommit String?
+  checks     DataQualityCheck[]
+
+  @@index([startedAt])
+}
+
+// One row per source and run (check "source"), plus one per warning or error.
+model DataQualityCheck {
+  runId    String
+  position Int
+  source   String
+  check    String
+  level    String // ok | warning | error
+  detail   String
+  run      PipelineRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@id([runId, position])
 }
