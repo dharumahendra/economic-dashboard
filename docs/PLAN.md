@@ -455,7 +455,7 @@ Hasil setiap uji disimpan ke tabel Neon `DataQualityCheck` dan ditampilkan di `/
 | `ModelVersion` | Model aktif, tag HF, metrik backtest, URL model card | Admin (via pipeline) |
 | `Forecast` | Prediksi (Ledger) | Inferensi Rust, **append-only** |
 | `ForecastScore` | Skor prediksi setelah angka resmi rilis | Pipeline |
-| `CommodityPrice` | Belum dipakai; diputuskan tetap dipakai (OD-7), kolomnya disesuaikan di SP-1c | Pipeline |
+| `CommodityPrice` | Harga pangan nasional harian (PIHPS); kolom lama ternyata sudah cocok (OD-7) | Pipeline |
 
 Role Postgres: `web_reader` (SELECT saja), `pipeline_writer` (tulis semua kecuali UPDATE/DELETE pada
 `Forecast`).
@@ -674,8 +674,8 @@ Dipecah menjadi tiga tahap, masing-masing satu atau beberapa PR kecil (diputuska
 - [x] [1b] S-07/S-08 BI-Rate + siaran pers, S-09 JISDOR. Diuji ke bi.go.id 16 Des 2026; siaran pers lama masuk bertahap, 40 per run
 - [x] [1c] S-05 IHK bulanan BPS. Diuji 27 Des 2026: m-to-m yang dihitung dari indeks cocok dengan angka terbitan BPS di 5.134 titik (selisih ≤ 0,005)
 - [x] [1c] S-06 PIHPS, harian dan histori langsung dari BI (bukan impor arsip). **Verifikasi** 27 Des 2026: 14 sampel komoditas-bulan acak 2018–2026, 35.019 harga, semuanya sama dengan arsip v0rein/harga-pangan
-- [ ] [1c] Proyek dbt Silver → Gold
-- [ ] [1c] Ekspor Gold → tabel Neon baru (§6.5) + migrasi Prisma
+- [x] [1c] Proyek dbt Silver → Gold (`pipeline/dbt`): `series`, `observation`, `observation_revision`, `food_price_weekly`, `food_price_daily` + uji dbt. Gold dibangun ulang tiap run dan tidak didorong ke dataset HF
+- [x] [1c] Ekspor Gold → tabel Neon baru (§6.5) + migrasi Prisma `20261227150000_pipeline_tables`. Migrasi diterapkan pemilik database (`pnpm exec prisma migrate deploy`) sebelum rilis ke `main`; sebelum itu ekspor Gold dilewati dengan pesan
 - [ ] [1c] Halaman `/pipeline` (F-32) dan "Riwayat revisi" (F-20e)
 - [ ] [1c] Inflasi bulanan di `/economic` (F-18)
 - [ ] Nonaktifkan ingest TypeScript (`/api/cron/update`, `scripts/update-data.ts`) setelah pipeline stabil 7 hari

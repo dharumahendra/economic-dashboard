@@ -30,7 +30,7 @@ jobs:
   pipeline:
     runs-on: ubuntu-latest
     # World Bank alone can need ~45 min in the worst case (3 indicators x 4 slow attempts), and
-    # the PIHPS history adds ~15 min per run until it reaches 2018.
+    # the PIHPS history adds ~20 min per run until it reaches 2018.
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7

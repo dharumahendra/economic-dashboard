@@ -1,0 +1,21 @@
+# Silver -> Gold (docs/PLAN.md §6.2). Run by i360_pipeline.gold, which passes the lake's paths.
+name: i360
+version: "1.0.0"
+profile: i360
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+flags:
+  send_anonymous_usage_stats: false
+vars:
+  observation_files: []
+  food_price_files: []
+  series_file: ""
+  gold_dir: ""
+models:
+  i360:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: external
+      +format: parquet
