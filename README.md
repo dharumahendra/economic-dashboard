@@ -70,9 +70,8 @@ Data files and model weights are not stored in git; they will live on the Huggin
 
 ## Running the web app locally
 
-Requirements: Node.js 24, pnpm 9 (via Corepack), a PostgreSQL database (a free Neon project is
-enough), a [BPS WebAPI](https://webapi.bps.go.id/) key and an
-[ExchangeRate-API](https://www.exchangerate-api.com/) key (both free).
+Requirements: Node.js 24, pnpm 9 (via Corepack) and a PostgreSQL database (a free Neon project is
+enough).
 
 ```bash
 cd web
@@ -81,7 +80,6 @@ pnpm install          # also generates the Prisma client
 cp .env.example .env  # then fill in the values
 pnpm db:push          # create the tables (uses DIRECT_URL)
 pnpm db:seed          # backfill USD/IDR history from Frankfurter
-pnpm update:bps       # fetch the latest data from every source
 pnpm dev              # http://localhost:3000
 ```
 
@@ -90,8 +88,10 @@ pnpm dev              # http://localhost:3000
 | `pnpm dev` / `build` / `start` | Next.js development server, production build, production server |
 | `pnpm lint` / `typecheck` | ESLint and `tsc --noEmit` (both run in CI) |
 | `pnpm db:push` / `db:migrate` | Apply the Prisma schema to the database |
-| `pnpm db:seed` | Backfill daily USD/IDR rates from 2005 onwards |
-| `pnpm update:bps` | Update inflation and GDP (World Bank), the exchange rate (ExchangeRate-API) and unemployment (BPS) |
+| `pnpm db:seed` | Backfill daily USD/IDR rates from 2005 onwards (new database only) |
+
+The web app only reads the database. All other data is written by the daily pipeline; see
+[`pipeline/README.md`](pipeline/README.md) to run it.
 
 `next build` prerenders the pages from the database, so it needs a working
 `DATABASE_URL`.
@@ -99,7 +99,7 @@ pnpm dev              # http://localhost:3000
 ### Database roles
 
 The app follows least privilege. `DATABASE_URL` on Vercel and in CI uses a read-only role that can
-only `SELECT`. Ingestion scripts use a writer role that can change rows but not the schema. Only
+only `SELECT`. The pipeline uses a writer role that can change rows but not the schema. Only
 the Prisma CLI uses the owner role, through `DIRECT_URL`.
 
 ## Data sources
