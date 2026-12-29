@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { describeError } from "@/lib/errors";
 
 // Backfills USD/IDR history from Frankfurter (2005 to now). Idempotent: rows are upserted.
-// Run with `pnpm db:seed`. Replaced by the Python pipeline in SP-1.
+// Run with `pnpm db:seed`, only on a new database: the pipeline's backfill reads this history.
 
 const START_YEARS = 2005;
 const END_YEARS = new Date().getFullYear();

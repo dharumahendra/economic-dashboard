@@ -116,12 +116,12 @@ jujur, lalu prediksinya dicatat dan dinilai secara publik.
 ### 2.5 Pipeline & ML (backend)
 | # | Fitur | Status |
 |---|---|---|
-| F-40 | Endpoint `GET/POST /api/cron/update` (TypeScript) | 🟡 akan digantikan pipeline Python di SP-1 |
-| F-41 | Script `pnpm update:bps` | ✅ (digantikan di SP-1) |
-| F-42 | Seed histori kurs Frankfurter | ✅ (dipindah ke pipeline di SP-1) |
+| F-40 | ~~Endpoint `GET/POST /api/cron/update` (TypeScript)~~ | ✅ dihapus 29 Des 2026, digantikan pipeline Python |
+| F-41 | ~~Script `pnpm update:bps`~~ | ✅ dihapus 29 Des 2026, digantikan pipeline Python |
+| F-42 | Seed histori kurs Frankfurter (`pnpm db:seed`) | ✅ hanya untuk database baru; backfill pipeline membaca histori ini |
 | F-43 | Cache kurs 1 jam + pengurangan resolusi titik data | ✅ |
-| F-44 | Data lake bitemporal (Bronze/Silver/Gold) | ⬜ SP-1 |
-| F-45 | Pipeline harian terjadwal di GitHub Actions | ⬜ SP-1 |
+| F-44 | Data lake bitemporal (Bronze/Silver/Gold) | ✅ |
+| F-45 | Pipeline harian terjadwal di GitHub Actions | ✅ |
 | F-46 | Framework backtest + baseline + MLflow | ⬜ SP-2 |
 | F-47 | Prediction Ledger append-only + hash chain | ⬜ SP-2 |
 | F-48 | Service inferensi Rust (ONNX) | ⬜ SP-4 |
@@ -678,7 +678,7 @@ Dipecah menjadi tiga tahap, masing-masing satu atau beberapa PR kecil (diputuska
 - [x] [1c] Ekspor Gold → tabel Neon baru (§6.5) + migrasi Prisma `20261227150000_pipeline_tables`. Migrasi diterapkan pemilik database (`pnpm exec prisma migrate deploy`) sebelum rilis ke `main`; sebelum itu ekspor Gold dilewati dengan pesan
 - [x] [1c] Halaman `/pipeline` (F-32) dan "Riwayat revisi" (F-20e)
 - [x] [1c] Inflasi bulanan di `/economic` (F-18)
-- [ ] Nonaktifkan ingest TypeScript (`/api/cron/update`, `scripts/update-data.ts`) setelah pipeline stabil 7 hari
+- [x] Hapus ingest TypeScript (`/api/cron/update`, `scripts/update-data.ts`) setelah pipeline stabil 7 hari. Dihapus 29 Des 2026, setelah 11 run terjadwal berturut-turut sukses (18–28 Des)
 
 Keputusan SP-1a (disetujui 14 Des 2026):
 - `series_id`: `wb.cpi.inflation`, `wb.gdp.current_usd`, `wb.gdp.real_growth`,

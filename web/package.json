@@ -12,8 +12,7 @@
     "typecheck": "tsc --noEmit",
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate dev",
-    "db:seed": "tsx scripts/seed-fx-history.ts",
-    "update:bps": "tsx scripts/update-data.ts"
+    "db:seed": "tsx scripts/seed-fx-history.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",
