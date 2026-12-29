@@ -300,6 +300,7 @@ def ingest_bi(run: Run, table: bi.Table) -> SourceResult:
         payload, ref = run.fetch(
             table.bronze, table.url, label=f"{table.bronze} page", ext="html", pause=bi.PAUSE
         )
+        bi.check_access(payload)
         page = Page(payload)
         rows = bi.parse_page(page, table, ref.ref, ref.fetched_at)
         result.batches.append(Batch(bi.SOURCE, rows, ref.fetched_at))
@@ -316,6 +317,7 @@ def ingest_bi(run: Run, table: bi.Table) -> SourceResult:
             data=date_filter_form(page, start, run.clock().date(), export=True),
             pause=bi.PAUSE,
         )
+        bi.check_access(payload)
         rows = bi.parse_export(payload, table, ref.ref, ref.fetched_at)
         result.batches.append(Batch(bi.SOURCE, rows, ref.fetched_at))
 
@@ -338,6 +340,7 @@ def ingest_pihps(run: Run) -> SourceResult:
             pause=pihps.PAUSE,
             timeout=pihps.TIMEOUT,
         )
+        bi.check_access(payload)
         pihps.check_reference(payload)
 
         oldest, newest = (
@@ -378,6 +381,7 @@ def _fetch_prices(run: Run, span: pihps.Span, result: SourceResult, *, history: 
             pause=pihps.PAUSE,
             timeout=pihps.TIMEOUT,
         )
+        bi.check_access(payload)
         rows, places = pihps.parse_grid(
             payload, commodity, span, ref.ref, ref.fetched_at, history=history
         )
@@ -453,7 +457,9 @@ def ingest_press(run: Run, limit: int = bi_press.MAX_PER_RUN) -> PressResult:
 
     try:
         url = bi.POLICY_RATE.url
-        page = Page(run.http.get(url, label="bi_press index", pause=bi.PAUSE))
+        index = run.http.get(url, label="bi_press index", pause=bi.PAUSE)
+        bi.check_access(index)
+        page = Page(index)
         links = bi.parse_press_links(page)
         for day in todo[:limit]:
             if day in links:
@@ -461,6 +467,7 @@ def ingest_press(run: Run, limit: int = bi_press.MAX_PER_RUN) -> PressResult:
             window = bi_press.search_window(decisions, day)
             form = date_filter_form(page, *window, export=False)
             found = run.http.get(url, label="bi_press search", data=form, pause=bi.PAUSE)
+            bi.check_access(found)
             links |= bi.parse_press_links(Page(found))
     except (FetchError, ParseError) as error:
         result.errors.append(f"index: {type(error).__name__}: {error}")
@@ -474,6 +481,7 @@ def ingest_press(run: Run, limit: int = bi_press.MAX_PER_RUN) -> PressResult:
             payload, ref = run.fetch(
                 bi_press.BRONZE, links[day], label=f"bi_press {day}", ext="html", pause=bi.PAUSE
             )
+            bi.check_access(payload)
             row = bi_press.parse_release(
                 payload,
                 decision_date=day,

@@ -188,6 +188,24 @@ def test_an_error_page_instead_of_the_export_is_a_parse_error():
         bi.parse_page(Page(b"<html><table><tr><td>x</td></tr></table></html>"), bi.JISDOR, REF, NOW)
 
 
+REFUSED = (
+    b"<html><head><title>Bank Indonesia</title></head><body>The requested URL was rejected. "
+    b"Your support ID is: <b>123456</b></body></html>"
+)
+
+
+def test_a_refusal_by_the_bi_firewall_is_named_as_such(tmp_path):
+    bi.check_access(fixture("bi_rate_page.html"))
+    with pytest.raises(ParseError, match=r"refused the request \(support id 123456\)"):
+        bi.check_access(REFUSED)
+
+    _, summary = ingest(make_run(tmp_path, lambda request, timeout: REFUSED))
+    assert summary.rejected == ["bi_rate", "bi_jisdor"]
+    for source in summary.rejected:
+        assert "bi.go.id refused the request" in summary.findings[source][0].detail
+    assert len(list((tmp_path / "bronze").rglob("*.html"))) == 2  # the answer stays as evidence
+
+
 def test_forms_send_back_the_hidden_fields():
     page = Page(fixture("bi_rate_page.html"))
     start, end = date(2016, 4, 1), date(2016, 12, 31)

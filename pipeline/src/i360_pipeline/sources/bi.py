@@ -61,6 +61,7 @@ _MONTHS = {
 }
 _LONG_DATE = re.compile(r"(\d{1,2}) ([A-Za-z]+) (\d{4})")
 _US_DATE = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})(?: 12:00:00 AM)?")
+_SUPPORT_ID = re.compile(rb"support ID is:\s*(?:<[^>]*>\s*)*(\d+)")
 _NUMBER = re.compile(r"(?:Rp ?)?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))? ?%?")
 
 
@@ -87,6 +88,15 @@ JISDOR = Table(
     ("Kurs",),
     date(2013, 5, 20),
 )
+
+
+def check_access(payload: bytes) -> None:
+    """bi.go.id's firewall answers a request it refuses with a normal-looking (HTTP 200) page."""
+    if b"The requested URL was rejected" not in payload:
+        return
+    found = _SUPPORT_ID.search(payload)
+    detail = f" (support id {found[1].decode()})" if found else ""
+    raise ParseError(f"bi.go.id refused the request{detail}")
 
 
 def parse_page(page: Page, table: Table, raw_ref: str, fetched_at: datetime) -> pl.DataFrame:
