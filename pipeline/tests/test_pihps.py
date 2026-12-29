@@ -231,6 +231,15 @@ def run_prices(root: Path, net, now: datetime):
     return merge_results(run, [ingest_pihps(run)])
 
 
+def test_a_refusal_by_the_bi_firewall_is_named_as_such(tmp_path):
+    page = b"The requested URL was rejected. Your support ID is: 123456"
+    _, summary = run_prices(
+        tmp_path, lambda request, timeout: page, datetime(2025, 12, 31, tzinfo=UTC)
+    )
+    assert summary.rejected == ["pihps"]
+    assert "bi.go.id refused the request" in summary.findings["pihps"][0].detail
+
+
 @pytest.fixture
 def short_history(monkeypatch):
     monkeypatch.setattr(pihps, "HISTORY_MONTHS_PER_RUN", 2)
