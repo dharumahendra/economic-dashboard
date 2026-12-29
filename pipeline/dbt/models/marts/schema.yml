@@ -1,0 +1,34 @@
+version: 2
+models:
+  - name: series
+    columns:
+      - name: series_id
+        data_tests: [unique, not_null]
+      - name: newest_period
+        data_tests: [not_null]
+  - name: observation
+    data_tests:
+      - unique_key:
+          arguments: {columns: [series_id, period_start]}
+    columns:
+      - name: value
+        data_tests: [not_null]
+      - name: series_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('series'), field: series_id}
+  - name: observation_revision
+    data_tests:
+      - unique_key:
+          arguments: {columns: [series_id, period_start, known_from]}
+  - name: food_price_weekly
+    data_tests:
+      - unique_key:
+          arguments: {columns: [commodity, region, week_start]}
+    columns:
+      - name: price
+        data_tests: [not_null]
+  - name: food_price_daily
+    data_tests:
+      - unique_key:
+          arguments: {columns: [commodity, day]}

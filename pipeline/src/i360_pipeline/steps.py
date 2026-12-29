@@ -20,6 +20,7 @@ from i360_pipeline.contracts.quality import (
     Finding,
     check_batch,
     completeness_findings,
+    day_count_findings,
     freshness_findings,
     spike_findings,
 )
@@ -30,11 +31,26 @@ from i360_pipeline.lake import (
     latest,
     merge,
     read_silver,
+    read_silver_year,
+    scan_silver_years,
     write_bronze,
     write_silver,
+    write_silver_year,
 )
-from i360_pipeline.lake.schema import MANUAL_SOURCE
-from i360_pipeline.sources import ParseError, bi, bi_press, bps, fx, manual, news, worldbank
+from i360_pipeline.lake.schema import MANUAL_SOURCE, YEARLY_SOURCES
+from i360_pipeline.regions import NATIONAL
+from i360_pipeline.sources import (
+    ParseError,
+    bi,
+    bi_press,
+    bps,
+    bps_cpi,
+    fx,
+    manual,
+    news,
+    pihps,
+    worldbank,
+)
 from i360_pipeline.sources.aspnet import Page, date_filter_form
 
 SERIES_FILE = Path("silver", "series", "data.parquet")
@@ -78,8 +94,11 @@ class Run:
         data: bytes | None = None,
         pause: float | None = None,
         timeout: float | None = None,
+        backoff: tuple[float, ...] | None = None,
     ) -> tuple[bytes, BronzeFile]:
-        payload = self.http.get(url, label=label, data=data, pause=pause, timeout=timeout)
+        payload = self.http.get(
+            url, label=label, data=data, pause=pause, timeout=timeout, backoff=backoff
+        )
         return payload, self.store(bronze_source, payload, ext=ext)
 
     def store(self, bronze_source: str, payload: bytes, *, ext: str) -> BronzeFile:
@@ -164,6 +183,8 @@ def ingest_worldbank(run: Run) -> SourceResult:
                 worldbank.current_url(indicator),
                 label=f"worldbank {indicator}",
                 ext="json",
+                timeout=worldbank.CURRENT_TIMEOUT,
+                backoff=worldbank.CURRENT_BACKOFF,
             )
             rows = worldbank.parse_current(payload, ref.ref)
             result.batches.append(Batch(worldbank.SOURCE, rows, ref.fetched_at))
@@ -242,6 +263,36 @@ def ingest_bps(run: Run, years: Iterable[int]) -> SourceResult:
     return _guard("bps", body)
 
 
+def ingest_bps_cpi(run: Run) -> SourceResult:
+    """Monthly CPI and inflation, as one batch known when its last table was fetched."""
+
+    def body(result: SourceResult) -> None:
+        key = run.settings.bps_api_key
+        if not key:
+            raise ParseError("BPS_API_KEY is not set")
+        known = latest(read_silver(run.root)).filter(pl.col("source") == bps_cpi.SOURCE)
+        parts: list[pl.DataFrame] = []
+        fetched_at = run.clock()
+        for table in bps_cpi.TABLES:
+            first_import = bps_cpi.newest_month(known, table) is None
+            for year in bps_cpi.years_to_fetch(known, table, run.clock().date()):
+                payload, ref = run.fetch(
+                    bps_cpi.BRONZE,
+                    bps.data_url(table.var, year, key),
+                    label=f"bps cpi var {table.var} {year}",
+                    ext="json",
+                )
+                fetched_at = max(fetched_at, ref.fetched_at)
+                parts.append(
+                    bps_cpi.parse_cpi(
+                        payload, table, ref.ref, ref.fetched_at, first_import=first_import
+                    )
+                )
+        result.batches.append(Batch(bps_cpi.SOURCE, pl.concat(parts), fetched_at))
+
+    return _guard("bps_cpi", body)
+
+
 def ingest_bi(run: Run, table: bi.Table) -> SourceResult:
     """The newest rows of a BI statistic, plus its export when Silver ends before those rows."""
 
@@ -269,6 +320,77 @@ def ingest_bi(run: Run, table: bi.Table) -> SourceResult:
         result.batches.append(Batch(bi.SOURCE, rows, ref.fetched_at))
 
     return _guard(table.bronze, body)
+
+
+def ingest_pihps(run: Run) -> SourceResult:
+    """Food prices: the last 30 days again, then the next stretch of history.
+
+    A failing history request only ends the history part: the recent days still count, and the next
+    run continues from the oldest stored day.
+    """
+
+    def body(result: SourceResult) -> None:
+        payload, _ = run.fetch(
+            pihps.SOURCE,
+            pihps.reference_url(),
+            label="pihps reference",
+            ext="json",
+            pause=pihps.PAUSE,
+            timeout=pihps.TIMEOUT,
+        )
+        pihps.check_reference(payload)
+
+        oldest, newest = (
+            scan_silver_years(run.root, pihps.SOURCE)
+            .select(
+                pl.col("period_start").min().alias("oldest"),
+                pl.col("period_start").max().alias("newest"),
+            )
+            .collect()
+            .row(0)
+        )
+        recent = pihps.recent_spans(newest, run.clock().date())
+        for span in recent:
+            result.batches.append(_fetch_prices(run, span, result, history=newest is None))
+        for span in pihps.history_spans(oldest or recent[0].start):
+            try:
+                result.batches.append(_fetch_prices(run, span, result, history=True))
+            except (FetchError, ParseError) as error:
+                result.findings.append(
+                    Finding("history", "warning", f"stopped at {span.start}: {error}")
+                )
+                break
+
+    return _guard("pihps", body)
+
+
+def _fetch_prices(run: Run, span: pihps.Span, result: SourceResult, *, history: bool) -> Batch:
+    """Every commodity for one span, as one batch known when its last answer arrived."""
+    parts: list[pl.DataFrame] = []
+    unknown: set[str] = set()
+    fetched_at = run.clock()
+    for commodity in catalog.PIHPS_COMMODITIES:
+        payload, ref = run.fetch(
+            pihps.SOURCE,
+            pihps.grid_url(commodity, span),
+            label=f"pihps {commodity} {span.start}",
+            ext="json",
+            pause=pihps.PAUSE,
+            timeout=pihps.TIMEOUT,
+        )
+        rows, places = pihps.parse_grid(
+            payload, commodity, span, ref.ref, ref.fetched_at, history=history
+        )
+        fetched_at = max(fetched_at, ref.fetched_at)
+        parts.append(rows)
+        unknown |= places
+    if unknown:
+        # Kept in Bronze; add the place to data/pihps_regions.csv to have it in Silver.
+        names = ", ".join(sorted(unknown)[:5])
+        result.findings.append(
+            Finding("regions", "warning", f"{len(unknown)} places without a code: {names}")
+        )
+    return Batch(pihps.SOURCE, pl.concat(parts), fetched_at)
 
 
 def ingest_manual(run: Run, path: Path = manual.DEFAULT_PATH) -> SourceResult:
@@ -409,6 +531,9 @@ def merge_results(run: Run, results: Iterable[SourceResult]) -> tuple[pl.DataFra
         if not batch.incoming.height:
             continue
         try:
+            if batch.source in YEARLY_SOURCES:
+                _merge_by_year(run, batch, summary)
+                continue
             merged = merge(
                 silver,
                 batch.incoming,
@@ -432,9 +557,37 @@ def merge_results(run: Run, results: Iterable[SourceResult]) -> tuple[pl.DataFra
     return silver, summary
 
 
-def post_merge_findings(silver: pl.DataFrame, today: date) -> list[Finding]:
-    current = latest(silver)
-    return spike_findings(current, since=today) + freshness_findings(current, today)
+def _merge_by_year(run: Run, batch: Batch, summary: MergeSummary) -> None:
+    """Merge a batch of a yearly source into the files of the years it touches."""
+    by_year = batch.incoming.with_columns(year=pl.col("period_start").dt.year())
+    for (year,), part in by_year.group_by("year", maintain_order=True):
+        merged = merge(
+            read_silver_year(run.root, batch.source, year),
+            part.drop("year"),
+            known_at=batch.known_at,
+            run_id=run.run_id,
+            known_at_estimated=batch.known_at_estimated,
+        )
+        write_silver_year(run.root, batch.source, year, merged.table)
+        summary.inserted += merged.inserted
+        summary.revised += merged.revised
+        summary.unchanged += merged.unchanged
+
+
+def post_merge_findings(root: Path, silver: pl.DataFrame, today: date) -> list[Finding]:
+    prices = (
+        scan_silver_years(root, pihps.SOURCE, [today.year - 1, today.year])
+        .filter(pl.col("known_until").is_null())
+        .select("series_id", "period_start", "period_end", "value")
+        .collect()
+    )
+    national = prices.filter(pl.col("series_id").str.ends_with(f".{NATIONAL}"))
+    current = pl.concat([latest(silver).select(national.columns), national])
+    return [
+        *spike_findings(current, since=today),
+        *freshness_findings(current, today),
+        *day_count_findings(prices, today, "pihps"),
+    ]
 
 
 def _write_catalog(root: Path) -> None:

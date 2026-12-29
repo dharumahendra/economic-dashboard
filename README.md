@@ -17,8 +17,9 @@ them honestly against simple baselines, and publish every forecast so it can be 
 | Page | Content |
 |---|---|
 | `/` | One-paragraph summary with the latest USD/IDR rate, inflation, GDP growth and the highest unemployment rate by education level; links to each chart |
-| `/economic` | Annual inflation, nominal GDP with real growth, and USD/IDR history with range filters, data tables, source attribution and related news from the last 7 days |
+| `/economic` | Monthly inflation (BPS), annual inflation, nominal GDP with real growth, and USD/IDR history with range filters, data tables, source attribution and related news from the last 7 days |
 | `/social` | Open unemployment by education level, with a highlighted level, range filter, data table and news |
+| `/pipeline` | Pipeline status: freshness per source, checks of the last run, run history, and how published figures were revised |
 
 ## Roadmap
 
@@ -92,7 +93,7 @@ pnpm dev              # http://localhost:3000
 | `pnpm db:seed` | Backfill daily USD/IDR rates from 2005 onwards |
 | `pnpm update:bps` | Update inflation and GDP (World Bank), the exchange rate (ExchangeRate-API) and unemployment (BPS) |
 
-`next build` prerenders `/economic` and `/social` from the database, so it needs a working
+`next build` prerenders the pages from the database, so it needs a working
 `DATABASE_URL`.
 
 ### Database roles
@@ -109,6 +110,8 @@ the Prisma CLI uses the owner role, through `DIRECT_URL`.
 | Latest USD/IDR rate | [ExchangeRate-API](https://www.exchangerate-api.com/) |
 | BI-Rate, JISDOR, policy press releases | [Bank Indonesia](https://www.bi.go.id/) (press release texts are stored privately, not republished) |
 | USD/IDR history | [Frankfurter](https://frankfurter.dev/) (European Central Bank reference rates) |
+| Monthly CPI and inflation, 150 cities | [BPS – Statistics Indonesia](https://www.bps.go.id/) |
+| Daily food prices | [PIHPS Nasional, Bank Indonesia](https://www.bi.go.id/hargapangan) (daily data stored privately; only aggregates are shown) |
 | Unemployment by education | [BPS – Statistics Indonesia](https://www.bps.go.id/) |
 | News | Google News RSS |
 

@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { getLatestNews } from "@/services/news/news-service";
 import { getExchangeRates } from "@/lib/exchange-rates";
+import { getMonthlyInflation } from "@/lib/monthly-inflation";
+import { MonthlyInflationDashboard } from "@/components/inflation/MonthlyInflationDashboard";
 import { InflationDashboard } from "@/components/inflation/InflationDashboard";
 import { GDPDashboard } from "@/components/gdp/GDPDashboard";
 import { ExchangeDashboard } from "@/components/exchange/ExchangeDashboard";
@@ -11,9 +13,17 @@ import { formatDate, formatPercent, formatRupiah } from "@/lib/format";
 import { unique } from "@/lib/utils";
 
 export async function EconomicPage() {
-  const [rawInflation, rawGDP, rates, newsInflation, newsGDP, newsExchange] =
-    await Promise.all([
+  const [
+    rawInflation,
+    monthlyInflation,
+    rawGDP,
+    rates,
+    newsInflation,
+    newsGDP,
+    newsExchange,
+  ] = await Promise.all([
       prisma.inflationData.findMany({ orderBy: { date: "asc" } }),
+      getMonthlyInflation(),
       prisma.gDPData.findMany({ orderBy: { date: "asc" } }),
       getExchangeRates(),
       getLatestNews("inflation"),
@@ -33,6 +43,7 @@ export async function EconomicPage() {
   }));
   const rateData = rates.rates;
 
+  const latestMonth = monthlyInflation.findLast((item) => item.mtm !== null);
   const latestInflation = rawInflation.at(-1);
   const latestGrowth = rawGDP.findLast((item) => item.growth !== null);
   const latestRate = rateData.at(-1);
@@ -44,13 +55,30 @@ export async function EconomicPage() {
         description={`${sectors.ekonomi.description} Pilih rentang waktu di atas setiap grafik untuk melihat tren jangka pendek atau panjang.`}
         color={sectors.ekonomi.color}
         links={[
-          { href: "#inflasi", label: "Inflasi" },
+          ...(latestMonth ? [{ href: "#inflasi-bulanan", label: "Inflasi bulanan" }] : []),
+          { href: "#inflasi", label: "Inflasi tahunan" },
           { href: "#pdb", label: "Produk domestik bruto" },
           { href: "#kurs", label: "Kurs rupiah" },
         ]}
       />
 
       <div className="mt-12 space-y-16">
+        {latestMonth && latestMonth.mtm !== null && (
+          <IndicatorSection
+            id="inflasi-bulanan"
+            title="Inflasi bulanan"
+            description="Perubahan harga setiap bulan menurut BPS, terbit di awal bulan berikutnya. Angka di bawah nol berarti harga rata-rata turun."
+            sources={["BPS"]}
+            stat={{
+              value: formatPercent(latestMonth.mtm),
+              caption: `${formatDate(latestMonth.date, "MMMM yyyy")}, dari bulan sebelumnya`,
+            }}
+            news={newsInflation}
+          >
+            <MonthlyInflationDashboard data={monthlyInflation} />
+          </IndicatorSection>
+        )}
+
         <IndicatorSection
           id="inflasi"
           title="Inflasi tahunan"

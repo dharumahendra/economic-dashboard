@@ -1,0 +1,247 @@
+code,name,level
+0000,Indonesia,national
+1100,Aceh,province
+1106,Kab. Aceh Tengah,city
+1107,Kab. Aceh Barat,city
+1108,Kab. Aceh Besar,city
+1109,Kab. Pidie,city
+1114,Kab. Aceh Tamiang,city
+1171,Kota Banda Aceh,city
+1174,Kota Lhokseumawe,city
+1200,Sumatera Utara,province
+1207,Kab. Labuhanbatu,city
+1211,Kab. Karo,city
+1212,Kab. Deli Serdang,city
+1271,Kota Sibolga,city
+1273,Kota Pematang Siantar,city
+1275,Kota Medan,city
+1277,Kota Padangsidimpuan,city
+1278,Kota Gunungsitoli,city
+1300,Sumatera Barat,province
+1311,Kab. Dharmasraya,city
+1312,Kab. Pasaman Barat,city
+1371,Kota Padang,city
+1375,Kota Bukittinggi,city
+1400,Riau,province
+1403,Kab. Indragiri Hilir,city
+1405,Kab. Siak,city
+1406,Kab. Kampar,city
+1407,Kab. Rokan Hulu,city
+1408,Kab. Bengkalis,city
+1471,Kota Pekanbaru,city
+1473,Kota Dumai,city
+1500,Jambi,province
+1501,Kab. Kerinci,city
+1509,Kab. Bungo,city
+1571,Kota Jambi,city
+1600,Sumatera Selatan,province
+1602,Kab. Ogan Komering Ilir,city
+1603,Kab. Muara Enim,city
+1605,Kab. Musi Rawas,city
+1607,Kab. Banyuasin,city
+1609,Kab. Ogan Komering Ulu Timur,city
+1610,Kab. Ogan Ilir,city
+1671,Kota Palembang,city
+1674,Kota Lubuklinggau,city
+1700,Bengkulu,province
+1706,Kab. Mukomuko,city
+1771,Kota Bengkulu,city
+1800,Lampung,province
+1804,Kab. Lampung Timur,city
+1811,Kab. Mesuji,city
+1871,Kota Bandar Lampung,city
+1872,Kota Metro,city
+1900,Kepulauan Bangka Belitung,province
+1902,Kab. Belitung,city
+1903,Kab. Bangka Barat,city
+1906,Kab. Belitung Timur,city
+1971,Kota Pangkal Pinang,city
+2100,Kepulauan Riau,province
+2101,Kab. Karimun,city
+2171,Kota Batam,city
+2172,Kota Tanjung Pinang,city
+3100,DKI Jakarta,province
+3173,Kota Jakarta Pusat,city
+3200,Jawa Barat,province
+3203,Kab. Cianjur,city
+3204,Kab. Bandung,city
+3205,Kab. Garut,city
+3206,Kab. Tasikmalaya,city
+3209,Kab. Cirebon,city
+3210,Kab. Majalengka,city
+3211,Kab. Sumedang,city
+3213,Kab. Subang,city
+3215,Kab. Karawang,city
+3271,Kota Bogor,city
+3272,Kota Sukabumi,city
+3273,Kota Bandung,city
+3274,Kota Cirebon,city
+3275,Kota Bekasi,city
+3276,Kota Depok,city
+3278,Kota Tasikmalaya,city
+3300,Jawa Tengah,province
+3301,Kab. Cilacap,city
+3302,Kab. Banyumas,city
+3304,Kab. Banjarnegara,city
+3305,Kab. Kebumen,city
+3307,Kab. Wonosobo,city
+3308,Kab. Magelang,city
+3309,Kab. Boyolali,city
+3310,Kab. Klaten,city
+3311,Kab. Sukoharjo,city
+3312,Kab. Wonogiri,city
+3313,Kab. Karanganyar,city
+3314,Kab. Sragen,city
+3316,Kab. Blora,city
+3317,Kab. Rembang,city
+3318,Kab. Pati,city
+3319,Kab. Kudus,city
+3371,Kota Magelang,city
+3372,Kota Surakarta,city
+3374,Kota Semarang,city
+3376,Kota Tegal,city
+3400,DI Yogyakarta,province
+3403,Kab. Gunung Kidul,city
+3471,Kota Yogyakarta,city
+3500,Jawa Timur,province
+3502,Kab. Ponorogo,city
+3504,Kab. Tulungagung,city
+3505,Kab. Blitar,city
+3506,Kab. Kediri,city
+3507,Kab. Malang,city
+3509,Kab. Jember,city
+3510,Kab. Banyuwangi,city
+3513,Kab. Probolinggo,city
+3514,Kab. Pasuruan,city
+3515,Kab. Sidoarjo,city
+3516,Kab. Mojokerto,city
+3517,Kab. Jombang,city
+3518,Kab. Nganjuk,city
+3519,Kab. Madiun,city
+3521,Kab. Ngawi,city
+3522,Kab. Bojonegoro,city
+3523,Kab. Tuban,city
+3524,Kab. Lamongan,city
+3525,Kab. Gresik,city
+3526,Kab. Bangkalan,city
+3527,Kab. Sampang,city
+3528,Kab. Pamekasan,city
+3529,Kab. Sumenep,city
+3571,Kota Kediri,city
+3572,Kota Blitar,city
+3573,Kota Malang,city
+3574,Kota Probolinggo,city
+3575,Kota Pasuruan,city
+3576,Kota Mojokerto,city
+3577,Kota Madiun,city
+3578,Kota Surabaya,city
+3600,Banten,province
+3601,Kab. Pandeglang,city
+3602,Kab. Lebak,city
+3604,Kab. Serang,city
+3671,Kota Tangerang,city
+3672,Kota Cilegon,city
+3673,Kota Serang,city
+5100,Bali,province
+5102,Kab. Tabanan,city
+5103,Kab. Badung,city
+5104,Kab. Gianyar,city
+5106,Kab. Bangli,city
+5107,Kab. Karangasem,city
+5108,Kab. Buleleng,city
+5171,Kota Denpasar,city
+5200,Nusa Tenggara Barat,province
+5203,Kab. Lombok Timur,city
+5204,Kab. Sumbawa,city
+5271,Kota Mataram,city
+5272,Kota Bima,city
+5300,Nusa Tenggara Timur,province
+5302,Kab. Sumba Timur,city
+5304,Kab. Timor Tengah Selatan,city
+5310,Kab. Sikka,city
+5312,Kab. Ngada,city
+5371,Kota Kupang,city
+6100,Kalimantan Barat,province
+6106,Kab. Ketapang,city
+6107,Kab. Sintang,city
+6111,Kab. Kayong Utara,city
+6171,Kota Pontianak,city
+6172,Kota Singkawang,city
+6200,Kalimantan Tengah,province
+6202,Kab. Kotawaringin Timur,city
+6203,Kab. Kapuas,city
+6206,Kab. Sukamara,city
+6271,Kota Palangka Raya,city
+6300,Kalimantan Selatan,province
+6301,Kab. Tanah Laut,city
+6302,Kab. Kotabaru,city
+6307,Kab. Hulu Sungai Tengah,city
+6309,Kab. Tabalong,city
+6371,Kota Banjarmasin,city
+6400,Kalimantan Timur,province
+6405,Kab. Berau,city
+6409,Kab. Penajam Paser Utara,city
+6471,Kota Balikpapan,city
+6472,Kota Samarinda,city
+6474,Kota Bontang,city
+6500,Kalimantan Utara,province
+6502,Kab. Bulungan,city
+6504,Kab. Nunukan,city
+6571,Kota Tarakan,city
+7100,Sulawesi Utara,province
+7105,Kab. Minahasa Selatan,city
+7106,Kab. Minahasa Utara,city
+7171,Kota Manado,city
+7174,Kota Kotamobagu,city
+7200,Sulawesi Tengah,province
+7202,Kab. Banggai,city
+7203,Kab. Morowali,city
+7206,Kab. Toli-Toli,city
+7271,Kota Palu,city
+7300,Sulawesi Selatan,province
+7302,Kab. Bulukumba,city
+7305,Kab. Takalar,city
+7308,Kab. Maros,city
+7311,Kab. Bone,city
+7313,Kab. Wajo,city
+7314,Kab. Sidenreng Rappang,city
+7315,Kab. Pinrang,city
+7316,Kab. Enrekang,city
+7325,Kab. Luwu Timur,city
+7371,Kota Makassar,city
+7372,Kota Parepare,city
+7373,Kota Palopo,city
+7400,Sulawesi Tenggara,province
+7403,Kab. Konawe,city
+7404,Kab. Kolaka,city
+7471,Kota Kendari,city
+7472,Kota Baubau,city
+7500,Gorontalo,province
+7501,Kab. Boalemo,city
+7502,Kab. Gorontalo,city
+7503,Kab. Pohuwato,city
+7504,Kab. Bone Bolango,city
+7505,Kab. Gorontalo Utara,city
+7571,Kota Gorontalo,city
+7600,Sulawesi Barat,province
+7601,Kab. Majene,city
+7602,Kab. Polewali Mandar,city
+7604,Kab. Mamuju,city
+8100,Maluku,province
+8103,Kab. Maluku Tengah,city
+8171,Kota Ambon,city
+8172,Kota Tual,city
+8200,Maluku Utara,province
+8202,Kab. Halmahera Tengah,city
+8271,Kota Ternate,city
+9100,Papua Barat,province
+9105,Kab. Manokwari,city
+9202,Kab. Sorong,city
+9203,Kab. Sorong Selatan,city
+9271,Kota Sorong,city
+9400,Papua,province
+9471,Kota Jayapura,city
+9501,Kab. Merauke,city
+9601,Kab. Mimika,city
+9604,Kab. Nabire,city
+9702,Kab. Jayawijaya,city

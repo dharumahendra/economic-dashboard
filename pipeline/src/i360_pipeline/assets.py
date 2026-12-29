@@ -1,12 +1,14 @@
 """Dagster assets for the daily run (PLAN §4.4, §8.3 `daily.yml`).
 
-    lake -> backfill -> worldbank, fx, bps, bi_rate, jisdor, manual, news -> silver
-         -> press_releases -> lake_commit -> neon_export
+    lake -> backfill -> worldbank, fx, bps, bps_cpi, bi_rate, jisdor, food_prices, manual, news
+         -> silver
+         -> press_releases -> lake_commit; silver -> gold; then neon_export
 
 Every run works in a fresh directory: `lake` pulls Silver from the Hugging Face dataset, the source
-assets add Bronze files, `silver` checks and merges, `lake_commit` pushes everything as one dataset
-commit, and `neon_export` copies the latest values to Neon only after that commit exists. With
-`local`, nothing is pulled or pushed (for trying a run against a local lake directory).
+assets add Bronze files, `silver` checks and merges, `gold` builds the marts, `lake_commit` pushes
+everything as one dataset commit, and `neon_export` copies the latest values to Neon only after that
+commit exists. With `local`, nothing is pulled or pushed (for trying a run against a local lake
+directory).
 """
 
 # No `from __future__ import annotations` here: Dagster reads the annotations at runtime.
@@ -19,9 +21,11 @@ from typing import Any
 import dagster as dg
 
 from i360_pipeline.contracts.quality import Finding
+from i360_pipeline.gold import build_gold
 from i360_pipeline.lake import latest, read_silver
 from i360_pipeline.lake.hf_sync import HfHub, LakeSnapshot, pull, push
 from i360_pipeline.serve import neon
+from i360_pipeline.serve.gold import TablesMissing, export_gold
 from i360_pipeline.sources import bi
 from i360_pipeline.sources.bps import FIRST_YEAR
 from i360_pipeline.steps import (
@@ -33,10 +37,12 @@ from i360_pipeline.steps import (
     SourceResult,
     ingest_bi,
     ingest_bps,
+    ingest_bps_cpi,
     ingest_fx,
     ingest_fx_legacy,
     ingest_manual,
     ingest_news,
+    ingest_pihps,
     ingest_press,
     ingest_worldbank,
     ingest_worldbank_archive,
@@ -138,6 +144,11 @@ def bps(lake: Lake) -> SourceResult:
 
 
 @dg.asset(deps=[backfill])
+def bps_cpi(lake: Lake) -> SourceResult:
+    return ingest_bps_cpi(lake.run)
+
+
+@dg.asset(deps=[backfill])
 def bi_rate(lake: Lake) -> SourceResult:
     return ingest_bi(lake.run, bi.POLICY_RATE)
 
@@ -145,6 +156,11 @@ def bi_rate(lake: Lake) -> SourceResult:
 @dg.asset(deps=[backfill])
 def jisdor(lake: Lake) -> SourceResult:
     return ingest_bi(lake.run, bi.JISDOR)
+
+
+@dg.asset(deps=[backfill])
+def food_prices(lake: Lake) -> SourceResult:
+    return ingest_pihps(lake.run)
 
 
 @dg.asset(deps=[backfill])
@@ -163,12 +179,16 @@ def silver(
     worldbank: SourceResult,
     fx: SourceResult,
     bps: SourceResult,
+    bps_cpi: SourceResult,
     bi_rate: SourceResult,
     jisdor: SourceResult,
+    food_prices: SourceResult,
     manual: SourceResult,
 ) -> SilverOutcome:
-    table, summary = merge_results(lake.run, [worldbank, fx, bps, bi_rate, jisdor, manual])
-    return SilverOutcome(summary, post_merge_findings(table, lake.run.clock().date()))
+    run = lake.run
+    sources = [worldbank, fx, bps, bps_cpi, bi_rate, jisdor, food_prices, manual]
+    table, summary = merge_results(run, sources)
+    return SilverOutcome(summary, post_merge_findings(run.root, table, run.clock().date()))
 
 
 @dg.asset(deps=[silver])
@@ -191,8 +211,14 @@ def lake_commit(
     return push(lake.hub, lake.snapshot, lake.run.root, message=message)
 
 
+@dg.asset(deps=[silver])
+def gold(lake: Lake) -> dict[str, int]:
+    """Marts for the website, rebuilt from Silver with dbt and tested (rows per mart)."""
+    return build_gold(lake.run.root)
+
+
 @dg.asset
-def neon_export(lake: Lake, silver: SilverOutcome, lake_commit: str | None) -> list[str]:
+def neon_export(lake: Lake, gold: dict[str, int], lake_commit: str | None) -> list[str]:
     """Copy the latest values to Neon, after the lake commit (the lake is the source of truth)."""
     mode = lake.config.export
     if mode == "skip":
@@ -203,8 +229,14 @@ def neon_export(lake: Lake, silver: SilverOutcome, lake_commit: str | None) -> l
     if not url:
         raise PipelineError("PIPELINE_DATABASE_URL is not set")
     current = latest(read_silver(lake.run.root))
-    plans = neon.export(lambda: _connect(url), current, dry_run=mode == "dry-run")
-    return [p.summary() for p in plans]
+    plans = neon.export(lambda: connect(url), current, dry_run=mode == "dry-run")
+    lines = [p.summary() for p in plans]
+    try:
+        tables = export_gold(lambda: connect(url), lake.run.root, dry_run=mode == "dry-run")
+        lines += [t.summary() for t in tables]
+    except TablesMissing as error:
+        lines.append(f"**Gold tables skipped**: {error}")
+    return lines
 
 
 ASSETS = [
@@ -213,19 +245,22 @@ ASSETS = [
     worldbank,
     fx,
     bps,
+    bps_cpi,
     bi_rate,
     jisdor,
+    food_prices,
     manual,
     news,
     silver,
     press_releases,
+    gold,
     lake_commit,
     neon_export,
 ]
 defs = dg.Definitions(assets=ASSETS)
 
 
-def _connect(url: str) -> Any:
+def connect(url: str) -> Any:
     import psycopg
 
     try:
@@ -238,6 +273,6 @@ def _connect(url: str) -> Any:
 def _read_neon_fx(settings: Settings) -> list[tuple[datetime, float, str | None]]:
     if not settings.database_url:
         raise PipelineError("PIPELINE_DATABASE_URL is not set (needed to import the FX history)")
-    with _connect(settings.database_url) as conn, conn.cursor() as cur:
+    with connect(settings.database_url) as conn, conn.cursor() as cur:
         cur.execute('SELECT "date", rate, source FROM "ExchangeRate" WHERE currency = %s', ["USD"])
         return [(d, float(r), s) for d, r, s in cur.fetchall()]

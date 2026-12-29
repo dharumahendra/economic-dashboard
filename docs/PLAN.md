@@ -88,13 +88,13 @@ jujur, lalu prediksinya dicatat dan dinilai secara publik.
 | F-15 | Atribusi sumber | ✅ |
 | F-16 | Berita terkait 7 hari terakhir | ✅ |
 | F-17 | Navigasi lompat ke bagian | ✅ |
-| F-18 | Inflasi **bulanan** (BPS) menggantikan/melengkapi inflasi tahunan World Bank | ⬜ SP-1 |
+| F-18 | Inflasi **bulanan** (BPS) menggantikan/melengkapi inflasi tahunan World Bank | ✅ |
 | F-19 | **Rupiah Stress Radar**: rezim kurs + fan chart forecast 1–30 hari + peluang melewati ambang | ⬜ SP-3 |
 | F-20a | **Inflasi Hari Ini**: nowcast bulan berjalan per kota + kelompok makanan | ⬜ SP-5 |
 | F-20b | **Hawk-o-meter**: skor nada siaran pers BI + probabilitas keputusan RDG berikutnya | ⬜ SP-6 |
 | F-20c | **Indeks sentimen berita ekonomi** harian | ⬜ SP-7 |
 | F-20d | **Simulator kebijakan** interaktif (berjalan di browser) | ⬜ SP-9 |
-| F-20e | **Riwayat revisi**: grafik versi-versi angka yang pernah dirilis untuk satu periode | ⬜ SP-1 |
+| F-20e | **Riwayat revisi**: grafik versi-versi angka yang pernah dirilis untuk satu periode (di `/pipeline`) | ✅ |
 
 ### 2.3 Dasbor Sosial (`/social`)
 | # | Fitur | Status |
@@ -111,7 +111,7 @@ jujur, lalu prediksinya dicatat dan dinilai secara publik.
 |---|---|---|---|
 | F-30 | `/pangan` | **Peta Rambatan Harga** pangan antar kota + prediksi 7–14 hari | ⬜ SP-8 |
 | F-31 | `/models` | **Leaderboard Prediction Ledger**: setiap model vs baseline, skor historis, model card | ⬜ SP-2 |
-| F-32 | `/pipeline` | Status pipeline: kesegaran tiap sumber, run terakhir, jumlah baris, hasil uji kualitas | ⬜ SP-1 |
+| F-32 | `/pipeline` | Status pipeline: kesegaran tiap sumber, run terakhir, jumlah baris, hasil uji kualitas | ✅ |
 
 ### 2.5 Pipeline & ML (backend)
 | # | Fitur | Status |
@@ -373,8 +373,8 @@ economic-dashboard/
 | S-02 | ExchangeRate-API | USD/IDR terbaru | Harian | API (key) | ✅ dipindah. Satu seri `fx.usd_idr` (diputuskan 14 Des 2026); nilai yang sudah terkumpul menjadi historinya |
 | S-03 | Frankfurter | Histori USD/IDR 2005– | Harian | API | ✅ dipindah. Hanya mengisi tanggal yang tidak ada dari S-02, tanpa mengambil ulang yang sudah ada |
 | S-04 | BPS WebAPI | Pengangguran per pendidikan (var 1179) | Tahunan | API (key) | ✅ dipindah |
-| S-05 | BPS WebAPI | **IHK/inflasi bulanan per kota & kelompok pengeluaran** | Bulanan | API (key) | ⬜ ID variabel dicari di SP-1 |
-| S-06 | BI PIHPS | Harga pangan per kota & komoditas | Harian | Backfill dari arsip Parquet pihak ketiga + pengambilan harian | ⬜ arsip wajib diverifikasi; metode harian & ToS dicek di SP-1 |
+| S-05 | BPS WebAPI | **IHK/inflasi bulanan per kota & kelompok pengeluaran** | Bulanan | API (key) | ✅ var 1 (m-to-m, sejak 2017), 2245 (IHK 2022=100), 2249 (y-on-y), 2212–2222 & 2250–2260 (11 kelompok), sejak 2024. 150 kota + nasional |
+| S-06 | BI PIHPS | Harga pangan per kota & komoditas | Harian | JSON di balik tabel harga bi.go.id/hargapangan, harian dan histori | ✅ pasar tradisional, 21 komoditas, 204 wilayah, sejak 2018. robots.txt mengizinkan; jeda 2 detik. © Bank Indonesia: data harian hanya di lake privat, situs menampilkan agregat dengan keterangan sumber |
 | S-07 | BI | Histori BI-Rate + tautan siaran pers | Per RDG | Halaman BI-Rate; histori lewat tombol "Unduh" (Excel) | ✅ `bi.policy_rate`, 131 keputusan sejak 21 Apr 2016. robots.txt mengizinkan; jeda 2 detik |
 | S-08 | BI | Teks siaran pers RDG | Per RDG | HTML → teks | ✅ `silver/press_releases`, HTML mentah di Bronze. © Bank Indonesia: teks hanya di lake privat, situs hanya menampilkan skor, kutipan pendek, dan tautan (diputuskan 16 Des 2026) |
 | S-09 | BI | JISDOR | Harian | Halaman JISDOR; histori lewat tombol "Unduh" (Excel) | ✅ `fx.jisdor` sejak 20 Mei 2013, terpisah dari `fx.usd_idr` (diputuskan 16 Des 2026) |
@@ -455,7 +455,7 @@ Hasil setiap uji disimpan ke tabel Neon `DataQualityCheck` dan ditampilkan di `/
 | `ModelVersion` | Model aktif, tag HF, metrik backtest, URL model card | Admin (via pipeline) |
 | `Forecast` | Prediksi (Ledger) | Inferensi Rust, **append-only** |
 | `ForecastScore` | Skor prediksi setelah angka resmi rilis | Pipeline |
-| `CommodityPrice` | Belum dipakai; diputuskan tetap dipakai (OD-7), kolomnya disesuaikan di SP-1c | Pipeline |
+| `CommodityPrice` | Harga pangan nasional harian (PIHPS); kolom lama ternyata sudah cocok (OD-7) | Pipeline |
 
 Role Postgres: `web_reader` (SELECT saja), `pipeline_writer` (tulis semua kecuali UPDATE/DELETE pada
 `Forecast`).
@@ -672,12 +672,12 @@ Dipecah menjadi tiga tahap, masing-masing satu atau beberapa PR kecil (diputuska
 - [x] [1a] Aset Dagster + `daily.yml`. Run pertama: dispatch manual dengan `backfill`
 - [x] [1a] Ekspor ke tabel Neon yang sudah ada (§6.5): diff, tanpa DELETE, ada mode `dry-run`
 - [x] [1b] S-07/S-08 BI-Rate + siaran pers, S-09 JISDOR. Diuji ke bi.go.id 16 Des 2026; siaran pers lama masuk bertahap, 40 per run
-- [ ] [1c] S-05 IHK bulanan BPS (cari ID variabel)
-- [ ] [1c] S-06 PIHPS: impor arsip, **verifikasi** ≥ 50 sampel acak terhadap bi.go.id/hargapangan, tentukan metode ambil harian (cek ToS)
-- [ ] [1c] Proyek dbt Silver → Gold
-- [ ] [1c] Ekspor Gold → tabel Neon baru (§6.5) + migrasi Prisma
-- [ ] [1c] Halaman `/pipeline` (F-32) dan "Riwayat revisi" (F-20e)
-- [ ] [1c] Inflasi bulanan di `/economic` (F-18)
+- [x] [1c] S-05 IHK bulanan BPS. Diuji 27 Des 2026: m-to-m yang dihitung dari indeks cocok dengan angka terbitan BPS di 5.134 titik (selisih ≤ 0,005)
+- [x] [1c] S-06 PIHPS, harian dan histori langsung dari BI (bukan impor arsip). **Verifikasi** 27 Des 2026: 14 sampel komoditas-bulan acak 2018–2026, 35.019 harga, semuanya sama dengan arsip v0rein/harga-pangan
+- [x] [1c] Proyek dbt Silver → Gold (`pipeline/dbt`): `series`, `observation`, `observation_revision`, `food_price_weekly`, `food_price_daily` + uji dbt. Gold dibangun ulang tiap run dan tidak didorong ke dataset HF
+- [x] [1c] Ekspor Gold → tabel Neon baru (§6.5) + migrasi Prisma `20261227150000_pipeline_tables`. Migrasi diterapkan pemilik database (`pnpm exec prisma migrate deploy`) sebelum rilis ke `main`; sebelum itu ekspor Gold dilewati dengan pesan
+- [x] [1c] Halaman `/pipeline` (F-32) dan "Riwayat revisi" (F-20e)
+- [x] [1c] Inflasi bulanan di `/economic` (F-18)
 - [ ] Nonaktifkan ingest TypeScript (`/api/cron/update`, `scripts/update-data.ts`) setelah pipeline stabil 7 hari
 
 Keputusan SP-1a (disetujui 14 Des 2026):
@@ -711,6 +711,29 @@ Desain SP-1b (disetujui 16 Des 2026):
 - **Dasar teori:** DB-1 & DB-2 (versi bitemporal, satu transaksi), DB-3 (`as_of` + ASOF JOIN untuk
   seri kejadian), DE-2 (run ulang tidak mengubah apa pun), DE-3 (kegagalan satu sumber terisolasi),
   DE-4 (kontrak, rentang, freshness 50 hari untuk RDG), DE-6 (`raw_ref` ke Bronze).
+
+Desain SP-1c (disetujui 27 Des 2026):
+- **Seri IHK:** `bps.cpi.{index,mtm,yoy}.{wilayah}` dan `bps.cpi.{index,yoy}.group{01-11}.{wilayah}`.
+  Wilayah memakai kode BPS 4 digit (`0000` nasional, `3578` Surabaya; `pipeline/.../data/regions.csv`).
+- **Ambil IHK:** tiap run mengambil tahun dari bulan terakhir yang tersimpan sampai tahun berjalan;
+  tabel yang belum ada di Silver diambil dari tahun pertamanya.
+- **Seri PIHPS:** `pihps.trad.{komoditas}.{wilayah}`, pasar tradisional saja.
+- **Ambil PIHPS:** tiap run mengambil ulang 30 hari terakhir (BI merevisi harga sampai ±15 hari) dan
+  menambah 12 bulan histori per run, mundur dari hari tertua yang tersimpan sampai 2018. Rencana awal
+  24 bulan per run; diubah karena BI butuh ±3 detik per komoditas per bulan.
+- **`known_from` histori (perkiraan):** IHK = awal tanggal 11 bulan berikutnya, karena rilis pernah
+  mundur ke 8 April 2025 dan 9 Mei 2022 (rencana awal tanggal 5, terlalu awal). PIHPS = tanggal harga
+  + 14 hari (99% harga terbit dalam 13 hari). Setelah impor pertama: waktu ambil asli.
+- **Penyimpanan:** Silver PIHPS dipecah per tahun (`source=pihps/year=2026`), jadi run harian hanya
+  menulis ulang ±0,5 MB, bukan seluruh 6,2 juta baris.
+- **Batasan:** harga yang ditarik BI tidak dihapus dari Silver; PIHPS masih memakai dua provinsi Papua
+  lama; IHK per kota baru ada sejak 2024 (kecuali m-to-m).
+- **Dasar teori:** DB-1 & DB-2 (satu versi terbuka per kunci, satu merge per batch, satu commit per
+  run), DB-3 (`known_from` tidak pernah terlalu awal), DB-5 (Silver ternormalisasi, Gold/Neon untuk
+  dibaca), DB-8 (partisi per tahun, urut `series_id`), DE-1 & DE-2 (Gold dibangun ulang dari Silver;
+  jendela 30 hari idempoten), DE-3 (kegagalan histori tidak menggagalkan data terbaru), DE-4
+  (kontrak, rentang, kelengkapan ≥ 80% median 30 hari, freshness 45 hari/5 hari kerja), DE-5 & H-11
+  (robust z untuk lonjakan harga nasional), DE-6 (`raw_ref` ke Bronze).
 
 **DoD:** `daily.yml` sukses 7 hari berturut-turut; seluruh halaman membaca data dari pipeline; uji
 `as_of` lulus; Neon < 500 MB; `/pipeline` menampilkan status nyata.

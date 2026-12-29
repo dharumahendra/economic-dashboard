@@ -21,14 +21,16 @@ def test_asset_graph_matches_the_daily_flow():
     def upstream(name: str) -> set[str]:
         return {k.to_user_string() for k in graph.get(dg.AssetKey(name)).parent_keys}
 
-    for source in ("worldbank", "fx", "bps", "bi_rate", "jisdor", "manual", "news"):
-        assert upstream(source) == {"lake", "backfill"}
-    assert upstream("silver") == {
-        *("lake", "worldbank", "fx", "bps", "bi_rate", "jisdor", "manual")
+    observations = {
+        *("worldbank", "fx", "bps", "bps_cpi", "bi_rate", "jisdor", "food_prices", "manual"),
     }
+    for source in (*observations, "news"):
+        assert upstream(source) == {"lake", "backfill"}
+    assert upstream("silver") == {"lake", *observations}
     assert upstream("press_releases") == {"lake", "silver"}
     assert upstream("lake_commit") == {"lake", "silver", "news", "press_releases"}
-    assert upstream("neon_export") == {"lake", "silver", "lake_commit"}
+    assert upstream("gold") == {"lake", "silver"}
+    assert upstream("neon_export") == {"lake", "gold", "lake_commit"}
 
 
 def lake_handle(tmp_path, *, backfill: bool) -> assets.Lake:
@@ -68,6 +70,5 @@ def test_backfill_stores_nothing_when_one_source_fails(tmp_path, monkeypatch):
 def test_export_waits_for_the_lake_commit(tmp_path):
     handle = lake_handle(tmp_path, backfill=False)
     handle.config = assets.PipelineConfig(lake_dir=str(tmp_path), local=False)
-    outcome = assets.SilverOutcome(assets.MergeSummary())
     with pytest.raises(assets.PipelineError, match="not committed"):
-        assets.neon_export(handle, outcome, None)
+        assets.neon_export(handle, {}, None)

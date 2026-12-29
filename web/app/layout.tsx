@@ -33,8 +33,9 @@ export default function RootLayout({
         <main id="konten">{children}</main>
         <footer className="border-t border-rule">
           <p className="mx-auto max-w-6xl px-4 py-8 text-sm text-ink-soft sm:px-6">
-            Indonesia360 dibuat oleh Dharu Bintang. Data dari BPS, World Bank,
-            Frankfurter (Bank Sentral Eropa), dan ExchangeRate-API.
+            Indonesia360 dibuat oleh Dharu Bintang. Data dari BPS, Bank
+            Indonesia (termasuk PIHPS), World Bank, Frankfurter (Bank Sentral Eropa), dan
+            ExchangeRate-API.
           </p>
         </footer>
       </body>
